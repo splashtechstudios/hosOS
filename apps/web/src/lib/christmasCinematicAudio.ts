@@ -19,6 +19,30 @@ class ChristmasCinematicPlayer {
     return this.playing;
   }
 
+  /**
+   * Silently unlocks/primes the AudioContext on an early user gesture so
+   * scheduled playback (e.g., 40s after page load) isn't blocked by browser autoplay policy.
+   */
+  public prime(): void {
+    if (typeof window === 'undefined') return;
+    try {
+      const AudioCtx =
+        window.AudioContext ||
+        (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      if (!AudioCtx) return;
+      if (!this.ctx || this.ctx.state === 'closed') {
+        this.ctx = new AudioCtx();
+      }
+      if (this.ctx.state === 'suspended') {
+        this.ctx.resume().catch(() => {});
+      }
+    } catch {}
+  }
+
+  public isContextRunning(): boolean {
+    return Boolean(this.ctx && this.ctx.state === 'running');
+  }
+
   public start(): boolean {
     if (typeof window === 'undefined') return false;
     if (this.playing) return true;

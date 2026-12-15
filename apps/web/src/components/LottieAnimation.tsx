@@ -10,6 +10,7 @@ interface LottieAnimationProps {
   className?: string;
   style?: React.CSSProperties;
   loop?: boolean;
+  autoplay?: boolean;
   ariaLabel?: string;
 }
 
@@ -18,6 +19,7 @@ export function LottieAnimation({
   className,
   style,
   loop = true,
+  autoplay = true,
   ariaLabel,
 }: LottieAnimationProps) {
   const [data, setData] = useState<object | null>(() => animationCache.get(src) || null);
@@ -58,9 +60,9 @@ export function LottieAnimation({
       aria-hidden={ariaLabel ? undefined : true}
     >
       <Lottie
-        animationData={data}
-        loop={loop}
-        autoplay
+        src={data}
+        loop={autoplay ? loop : false}
+        autoplay={autoplay}
         style={{ width: '100%', height: '100%' }}
       />
     </span>

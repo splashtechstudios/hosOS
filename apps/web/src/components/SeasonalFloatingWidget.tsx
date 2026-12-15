@@ -1,9 +1,10 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Volume2, VolumeX, X, CalendarDays } from 'lucide-react';
 import { SeasonalThemeDefinition, SeasonalThemeId } from '@/lib/seasonalThemes';
 import { LottieAnimation } from '@/components/LottieAnimation';
+import { SeasonalArcGreeting } from '@/components/SeasonalArcGreeting';
 import { christmasCinematicAudio } from '@/lib/christmasCinematicAudio';
 
 interface SeasonalFloatingWidgetProps {
@@ -54,6 +55,8 @@ export function SeasonalFloatingWidget({
 }: SeasonalFloatingWidgetProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [isAudioPlaying, setIsAudioPlaying] = useState(false);
+  const userMutedRef = useRef(false);
+  const pendingAutoplayAfterGestureRef = useRef(false);
 
   // Stop Christmas cinematic audio automatically if theme changes away from Christmas or unmounts
   useEffect(() => {
@@ -62,8 +65,56 @@ export function SeasonalFloatingWidget({
         christmasCinematicAudio.stop();
       }
       setIsAudioPlaying(false);
+      pendingAutoplayAfterGestureRef.current = false;
+      return;
     }
+
+    let delayTimer: ReturnType<typeof setTimeout> | null = null;
+
+    const triggerAutoStart = () => {
+      if (userMutedRef.current || christmasCinematicAudio.isPlaying()) return;
+      const started = christmasCinematicAudio.start();
+      if (started && christmasCinematicAudio.isContextRunning()) {
+        setIsAudioPlaying(true);
+        pendingAutoplayAfterGestureRef.current = false;
+      } else {
+        // Browser blocked autoplay before any gesture — start on first user interaction
+        pendingAutoplayAfterGestureRef.current = true;
+      }
+    };
+
+    const scheduleAfterLoad = () => {
+      delayTimer = setTimeout(triggerAutoStart, 40000);
+    };
+
+    const handleUserGesture = () => {
+      if (userMutedRef.current) return;
+      christmasCinematicAudio.prime();
+      if (pendingAutoplayAfterGestureRef.current && !christmasCinematicAudio.isPlaying()) {
+        const started = christmasCinematicAudio.start();
+        if (started) {
+          setIsAudioPlaying(true);
+          pendingAutoplayAfterGestureRef.current = false;
+        }
+      }
+    };
+
+    window.addEventListener('pointerdown', handleUserGesture, { passive: true });
+    window.addEventListener('keydown', handleUserGesture, { passive: true });
+    window.addEventListener('touchstart', handleUserGesture, { passive: true });
+
+    if (document.readyState === 'complete') {
+      scheduleAfterLoad();
+    } else {
+      window.addEventListener('load', scheduleAfterLoad, { once: true });
+    }
+
     return () => {
+      if (delayTimer) clearTimeout(delayTimer);
+      window.removeEventListener('load', scheduleAfterLoad);
+      window.removeEventListener('pointerdown', handleUserGesture);
+      window.removeEventListener('keydown', handleUserGesture);
+      window.removeEventListener('touchstart', handleUserGesture);
       if (christmasCinematicAudio.isPlaying()) {
         christmasCinematicAudio.stop();
       }
@@ -78,6 +129,8 @@ export function SeasonalFloatingWidget({
   const handleToggleChristmasAudio = (e: React.MouseEvent) => {
     e.stopPropagation();
     const nowPlaying = christmasCinematicAudio.toggle();
+    userMutedRef.current = !nowPlaying;
+    pendingAutoplayAfterGestureRef.current = false;
     setIsAudioPlaying(nowPlaying);
   };
 
@@ -139,29 +192,46 @@ export function SeasonalFloatingWidget({
             </button>
           </div>
 
-          {/* Animated Lottie Trio */}
+          {/* Animated Semi-Circle Greeting Above Static Tree & Snowman Scene */}
           <div
             style={{
               backgroundColor: theme.cssVars['--theme-bg'],
               borderRadius: '14px',
-              padding: '10px 8px',
+              padding: '8px 8px 12px 8px',
               display: 'flex',
-              alignItems: 'flex-end',
+              flexDirection: 'column',
+              alignItems: 'center',
               justifyContent: 'center',
-              gap: '6px',
               marginBottom: '10px',
             }}
           >
-            {assets.trio.map((src, idx) => (
-              <LottieAnimation
-                key={src}
-                src={src}
-                style={{
-                  width: idx === 1 ? '64px' : '50px',
-                  height: idx === 1 ? '64px' : '50px',
-                }}
-              />
-            ))}
+            <SeasonalArcGreeting
+              text={theme.clearGreeting}
+              accentColor={theme.cssVars['--theme-accent']}
+              secondaryColor={theme.cssVars['--theme-secondary']}
+              width={220}
+            />
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'flex-end',
+                justifyContent: 'center',
+                gap: '6px',
+                marginTop: '-6px',
+              }}
+            >
+              {assets.trio.map((src, idx) => (
+                <LottieAnimation
+                  key={src}
+                  src={src}
+                  autoplay
+                  style={{
+                    width: idx === 1 ? '64px' : '50px',
+                    height: idx === 1 ? '64px' : '50px',
+                  }}
+                />
+              ))}
+            </div>
           </div>
 
           <div
@@ -188,33 +258,8 @@ export function SeasonalFloatingWidget({
             {assets.shortNote}
           </p>
 
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-            {isChristmas && (
-              <button
-                type="button"
-                onClick={handleToggleChristmasAudio}
-                style={{
-                  width: '100%',
-                  padding: '8px 12px',
-                  borderRadius: '999px',
-                  backgroundColor: isAudioPlaying ? theme.cssVars['--theme-secondary'] : theme.cssVars['--theme-bg'],
-                  color: isAudioPlaying ? '#FFFFFF' : theme.cssVars['--theme-ink'],
-                  border: `1px solid ${theme.cssVars['--theme-border']}`,
-                  fontSize: '0.75rem',
-                  fontWeight: 700,
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  gap: '6px',
-                  cursor: 'pointer',
-                }}
-              >
-                {isAudioPlaying ? <Volume2 size={14} /> : <VolumeX size={14} />}
-                <span>{isAudioPlaying ? 'Mute Christmas Ambience' : 'Play Cinematic Christmas Ambience'}</span>
-              </button>
-            )}
-
-            {onBookStay && (
+          {onBookStay && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
               <button
                 type="button"
                 onClick={() => {
@@ -240,19 +285,19 @@ export function SeasonalFloatingWidget({
                 <CalendarDays size={14} />
                 <span>{theme.bannerCta}</span>
               </button>
-            )}
-          </div>
+            </div>
+          )}
         </div>
       )}
 
-      {/* Compact Floating Bottom-Right Dock */}
+      {/* Sticky Bottom-Right Floating Emblem: Animated Semi-Circle Greeting + Animated Tree & Snowman */}
       <div
         style={{
           display: 'inline-flex',
           alignItems: 'center',
           gap: '6px',
-          padding: '5px 10px 5px 6px',
-          borderRadius: '999px',
+          padding: '6px 10px 6px 10px',
+          borderRadius: '20px',
           backgroundColor: theme.cssVars['--theme-surface'],
           border: `1px solid ${theme.cssVars['--theme-border']}`,
           boxShadow: '0 8px 24px rgba(15, 23, 42, 0.14)',
@@ -264,27 +309,33 @@ export function SeasonalFloatingWidget({
           onClick={() => setIsOpen((prev) => !prev)}
           style={{
             display: 'inline-flex',
+            flexDirection: 'column',
             alignItems: 'center',
-            gap: '6px',
             background: 'transparent',
             border: 'none',
-            padding: '2px 4px',
+            padding: '0 2px',
             cursor: 'pointer',
-            color: theme.cssVars['--theme-ink-deep'],
           }}
           title={`${theme.clearGreeting}! Click to open`}
         >
-          <LottieAnimation src={assets.primaryIcon} style={{ width: '30px', height: '30px' }} />
-          <span
-            style={{
-              fontSize: '0.76rem',
-              fontWeight: 700,
-              color: theme.cssVars['--theme-accent'],
-              whiteSpace: 'nowrap',
-            }}
-          >
-            {theme.clearGreeting}!
-          </span>
+          <SeasonalArcGreeting
+            text={theme.clearGreeting}
+            accentColor={theme.cssVars['--theme-accent']}
+            secondaryColor={theme.cssVars['--theme-secondary']}
+            width={118}
+          />
+          <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'center', gap: '2px', marginTop: '-8px' }}>
+            <LottieAnimation
+              src={assets.trio[0]}
+              autoplay
+              style={{ width: '32px', height: '32px' }}
+            />
+            <LottieAnimation
+              src={assets.trio[1]}
+              autoplay
+              style={{ width: '36px', height: '36px' }}
+            />
+          </div>
         </button>
 
         {/* Cinematic Christmas Sound Toggle — STRICTLY Christmas Only */}

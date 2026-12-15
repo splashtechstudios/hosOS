@@ -211,6 +211,21 @@ html {
   animation: osiekaSparkleTwinkle 4.2s ease-in-out infinite;
 }
 
+@keyframes osiekaArcFloat {
+  0%, 100% {
+    transform: translateY(0px);
+    filter: drop-shadow(0 2px 6px rgba(185, 28, 28, 0.18));
+  }
+  50% {
+    transform: translateY(-3px);
+    filter: drop-shadow(0 4px 12px rgba(212, 175, 55, 0.45));
+  }
+}
+
+.osieka-arc-greeting {
+  animation: osiekaArcFloat 3.4s ease-in-out infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .osieka-snow-dot,
   .osieka-petal-dot,
@@ -219,7 +234,8 @@ html {
   .osieka-sway,
   .osieka-fairy-light,
   .osieka-bubble-dot,
-  .osieka-firework {
+  .osieka-firework,
+  .osieka-arc-greeting {
     animation: none;
   }
 }

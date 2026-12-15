@@ -273,6 +273,7 @@ export default function LoginView({ onLoginSuccess }: LoginViewProps) {
                             ? '/animations/drum.json'
                             : '/animations/bouquet.json'
                   }
+                  autoplay
                   style={{ width: '18px', height: '18px' }}
                 />
                 <span>{activeTheme.clearGreeting}! — {activeTheme.seasonLabel}</span>

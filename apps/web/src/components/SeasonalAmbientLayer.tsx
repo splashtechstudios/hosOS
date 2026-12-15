@@ -62,12 +62,20 @@ export function SeasonalAmbientLayer({ theme, enabled }: SeasonalAmbientLayerPro
 
   return (
     <div className="pointer-events-none absolute inset-0 overflow-hidden z-[6]" aria-hidden="true">
-      {/* Subtle animated Lottie corner accents on desktop */}
-      <div className="hidden lg:block absolute bottom-14 left-6 opacity-85">
-        <LottieAnimation src={corners.left} className="w-24 h-24 drop-shadow-lg" />
+      {/* Animated Lottie corner accents in the hero on desktop */}
+      <div className="hidden lg:block absolute bottom-14 left-6 opacity-90">
+        <LottieAnimation
+          src={corners.left}
+          autoplay
+          className="w-24 h-24 drop-shadow-lg"
+        />
       </div>
-      <div className="hidden lg:block absolute bottom-14 right-6 opacity-85">
-        <LottieAnimation src={corners.right} className="w-24 h-24 drop-shadow-lg" />
+      <div className="hidden lg:block absolute bottom-14 right-6 opacity-90">
+        <LottieAnimation
+          src={corners.right}
+          autoplay
+          className="w-24 h-24 drop-shadow-lg"
+        />
       </div>
 
       {/* Subtle CSS Snowfall for Christmas */}
