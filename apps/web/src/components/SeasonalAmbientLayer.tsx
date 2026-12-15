@@ -1,6 +1,6 @@
 "use client"
 
-import React from "react"
+import React, { useEffect, useState } from "react"
 import { SeasonalThemeDefinition, SeasonalThemeId } from "@/lib/seasonalThemes"
 import { LottieAnimation } from "@/components/LottieAnimation"
 import { SeasonalArcGreeting } from "@/components/SeasonalArcGreeting"
@@ -52,18 +52,58 @@ const HERO_CORNER_LOTTIES: Record<
   },
 }
 
+const MOBILE_SECTION_IDS = ["home", "about", "rooms", "restaurant", "drinks", "gallery", "contact"]
+
 /**
- * Pure Lottie & subtle CSS atmospheric backdrop for the hero section,
- * with sticky floating left & right animated icons topped by curved semi-circle greetings.
+ * Desktop (lg+): Both sticky floating left (Tree) & right (Snowman) animated icons with
+ * curved semi-circle greetings stay pinned cleanly.
+ * Mobile (<lg): Smoothly alternates one at a time (Tree -> Snowman -> Tree...) as the user
+ * scrolls down and back up through sections.
  */
 export function SeasonalAmbientLayer({ theme, enabled }: SeasonalAmbientLayerProps) {
+  const [mobileShowSecond, setMobileShowSecond] = useState(false)
+
+  useEffect(() => {
+    if (!enabled || theme.id === "default") return
+
+    const handleScroll = () => {
+      // Determine active section index so scrolling down & up consistently alternates Tree <-> Snowman
+      const midpoint = window.innerHeight * 0.42
+      let activeIdx = 0
+      let foundSection = false
+
+      for (let i = 0; i < MOBILE_SECTION_IDS.length; i++) {
+        const el = document.getElementById(MOBILE_SECTION_IDS[i])
+        if (el) {
+          foundSection = true
+          const rect = el.getBoundingClientRect()
+          if (rect.top <= midpoint) {
+            activeIdx = i
+          }
+        }
+      }
+
+      if (!foundSection) {
+        activeIdx = Math.floor(window.scrollY / 650)
+      }
+
+      // Even sections (0: Hero, 2: Rooms, 4: Lounge, 6: Contact) -> Tree
+      // Odd sections (1: About, 3: Restaurant, 5: Gallery) -> Snowman
+      setMobileShowSecond(activeIdx % 2 === 1)
+    }
+
+    handleScroll()
+    window.addEventListener("scroll", handleScroll, { passive: true })
+    return () => window.removeEventListener("scroll", handleScroll)
+  }, [enabled, theme.id])
+
   if (!enabled || theme.id === "default") return null
 
   const corners = HERO_CORNER_LOTTIES[theme.id]
 
   return (
     <>
-      {/* Sticky Floating Left Icon (Christmas Tree / Festival Left) with Curved Semi-Circle Greeting Above */}
+      {/* DESKTOP (lg+): Sticky Floating Left Icon (Christmas Tree) */}
       <div
         className="pointer-events-none hidden lg:flex fixed bottom-6 left-5 z-40 flex-col items-center select-none"
         aria-hidden="true"
@@ -83,7 +123,7 @@ export function SeasonalAmbientLayer({ theme, enabled }: SeasonalAmbientLayerPro
         />
       </div>
 
-      {/* Sticky Floating Right Icon (Snowman / Festival Right) with Curved Semi-Circle Greeting Above */}
+      {/* DESKTOP (lg+): Sticky Floating Right Icon (Snowman) */}
       <div
         className="pointer-events-none hidden lg:flex fixed bottom-20 right-5 z-40 flex-col items-center select-none"
         aria-hidden="true"
@@ -101,6 +141,37 @@ export function SeasonalAmbientLayer({ theme, enabled }: SeasonalAmbientLayerPro
           autoplay
           className="w-20 h-20 drop-shadow-lg"
         />
+      </div>
+
+      {/* MOBILE (<lg): Single Sticky Floating Icon Alternating Tree <-> Snowman on Scroll */}
+      <div
+        className="pointer-events-none flex lg:hidden fixed bottom-16 left-3 z-40 flex-col items-center select-none transition-all duration-500"
+        aria-hidden="true"
+      >
+        <div className="-mb-3.5">
+          <SeasonalArcGreeting
+            text={theme.clearGreeting}
+            accentColor={theme.cssVars["--theme-accent"]}
+            secondaryColor={theme.cssVars["--theme-secondary"]}
+            width={104}
+          />
+        </div>
+        <div className="relative w-14 h-14">
+          <div
+            className={`absolute inset-0 transition-all duration-500 ${
+              mobileShowSecond ? "opacity-0 scale-75" : "opacity-100 scale-100"
+            }`}
+          >
+            <LottieAnimation src={corners.left} autoplay className="w-14 h-14 drop-shadow-md" />
+          </div>
+          <div
+            className={`absolute inset-0 transition-all duration-500 ${
+              mobileShowSecond ? "opacity-100 scale-100" : "opacity-0 scale-75"
+            }`}
+          >
+            <LottieAnimation src={corners.right} autoplay className="w-14 h-14 drop-shadow-md" />
+          </div>
+        </div>
       </div>
 
       {/* Hero-scoped Subtle Atmospheric Drift */}
