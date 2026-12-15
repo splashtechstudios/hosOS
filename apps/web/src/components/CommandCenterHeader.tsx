@@ -32,14 +32,11 @@ import {
   Palette,
   Sun,
   MessageSquare,
-  Mail
+  Mail,
+  Volume2
 } from 'lucide-react';
-import {
-  DEFAULT_THEME_CONFIG,
-  readCachedThemeConfig,
-  resolveActiveTheme,
-  SiteThemeConfigData,
-} from '@/lib/seasonalThemes';
+import { useCRMTheme } from '@/components/CRMThemeProvider';
+import { playSeasonalJingle, getJingleButtonLabel } from '@/lib/seasonalAudio';
 
 interface CommandCenterHeaderProps {
   currentView: string;
@@ -71,7 +68,7 @@ export default function CommandCenterHeader({
   const [selectedCmdIndex, setSelectedCmdIndex] = useState(0);
   const [unreadCount, setUnreadCount] = useState(0);
   const [isMobile, setIsMobile] = useState(false);
-  const [themeConfig, setThemeConfig] = useState<SiteThemeConfigData>(DEFAULT_THEME_CONFIG);
+  const { activeTheme: activeWebsiteTheme } = useCRMTheme();
   const [notifications, setNotifications] = useState<
     Array<{
       id: string;
@@ -91,22 +88,8 @@ export default function CommandCenterHeader({
     return () => window.removeEventListener('resize', handleResize);
   }, []);
 
-  // Load active website theme & live operational notifications
+  // Load live operational notifications
   useEffect(() => {
-    setThemeConfig(readCachedThemeConfig());
-    fetch('/api/theme', { cache: 'no-store' })
-      .then((r) => r.json())
-      .then((d) => {
-        if (d.success && d.config) setThemeConfig(d.config);
-      })
-      .catch(() => {});
-
-    const onThemeChange = (e: Event) => {
-      const custom = e as CustomEvent<SiteThemeConfigData>;
-      setThemeConfig(custom.detail || readCachedThemeConfig());
-    };
-    window.addEventListener('hosos_theme_updated', onThemeChange);
-
     // Fetch live operational alerts (unread contact messages & pending website bookings)
     Promise.all([
       fetch('/api/messages').then((r) => r.json()).catch(() => null),
@@ -157,11 +140,7 @@ export default function CommandCenterHeader({
       setNotifications(items);
       setUnreadCount(items.length);
     });
-
-    return () => window.removeEventListener('hosos_theme_updated', onThemeChange);
   }, []);
-
-  const { theme: activeWebsiteTheme } = resolveActiveTheme(themeConfig);
 
   // Keyboard shortcut listener for ⌘K / Ctrl+K
   useEffect(() => {
@@ -358,6 +337,27 @@ export default function CommandCenterHeader({
 
         {/* Right Section: Website Theme Pill, Quick Expense, Notification & User */}
         <div style={{ display: 'flex', alignItems: 'center', gap: isMobile ? '8px' : '10px', marginLeft: isMobile ? 'auto' : '0' }}>
+          {!isMobile && activeWebsiteTheme.id !== 'default' && (
+            <button
+              type="button"
+              onClick={() => playSeasonalJingle(activeWebsiteTheme.id)}
+              title={getJingleButtonLabel(activeWebsiteTheme.id)}
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                width: '32px',
+                height: '32px',
+                borderRadius: 'var(--radius-sm)',
+                backgroundColor: 'var(--brand-bg)',
+                border: '1px solid var(--brand-border)',
+                color: 'var(--brand-primary)',
+                cursor: 'pointer',
+              }}
+            >
+              <Volume2 size={14} />
+            </button>
+          )}
           {!isMobile && canAccessView(currentUser?.role, 'website-themes', currentUser?.id) && (
             <button
               type="button"

@@ -19,6 +19,8 @@ import { StaffUser, UserRole } from '@hosos/types';
 import { useFeedback } from '@/context/FeedbackContext';
 import { SEEDED_ACCOUNTS } from '@/lib/seededAccounts';
 import { ENTERPRISE_ORG } from '@/lib/mockData';
+import { useCRMTheme } from '@/components/CRMThemeProvider';
+import { playSeasonalJingle, getJingleButtonLabel } from '@/lib/seasonalAudio';
 
 interface LoginViewProps {
   onLoginSuccess: (user: StaffUser) => void;
@@ -26,6 +28,7 @@ interface LoginViewProps {
 
 export default function LoginView({ onLoginSuccess }: LoginViewProps) {
   const { showConfirm, showSuccess, showFailed, showToast } = useFeedback();
+  const { activeTheme } = useCRMTheme();
   const [mode, setMode] = useState<'LOGIN' | 'CREATE_ADMIN'>('LOGIN');
 
   // Login form state
@@ -235,7 +238,17 @@ export default function LoginView({ onLoginSuccess }: LoginViewProps) {
       <div style={{ width: '100%', maxWidth: '980px', display: 'flex', flexDirection: 'column', gap: '20px' }}>
         
         {/* Brand Header */}
-        <div style={{ textAlign: 'center' }}>
+        <div
+          style={{
+            textAlign: 'center',
+            padding: activeTheme.id !== 'default' ? '22px 20px' : '4px 0',
+            borderRadius: '16px',
+            background: activeTheme.id !== 'default' ? activeTheme.cssVars['--theme-dark-gradient'] : 'transparent',
+            color: activeTheme.id !== 'default' ? '#FFFFFF' : 'var(--text-primary)',
+            boxShadow: activeTheme.id !== 'default' ? '0 12px 28px rgba(0,0,0,0.14)' : 'none',
+            border: activeTheme.id !== 'default' ? '1px solid rgba(255,255,255,0.14)' : 'none',
+          }}
+        >
           <div style={{
             display: 'inline-flex',
             alignItems: 'center',
@@ -244,10 +257,10 @@ export default function LoginView({ onLoginSuccess }: LoginViewProps) {
             height: isMobile ? '52px' : '64px',
             borderRadius: '14px',
             backgroundColor: '#FFFFFF',
-            boxShadow: '0 4px 14px rgba(0, 0, 0, 0.1)',
+            boxShadow: '0 4px 14px rgba(0, 0, 0, 0.14)',
             marginBottom: '10px',
             overflow: 'hidden',
-            border: '1.5px solid var(--border-color)',
+            border: '2px solid var(--brand-primary)',
           }}>
             <img
               src="/osieka-logo.jpg"
@@ -255,10 +268,50 @@ export default function LoginView({ onLoginSuccess }: LoginViewProps) {
               style={{ width: '100%', height: '100%', objectFit: 'contain' }}
             />
           </div>
-          <h1 style={{ fontSize: isMobile ? '1.4rem' : '1.75rem', fontWeight: 800, color: 'var(--text-primary)', letterSpacing: '-0.02em' }}>
+          {activeTheme.id !== 'default' && (
+            <div style={{ marginBottom: '8px', display: 'flex', justifyContent: 'center', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+              <span
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '6px',
+                  fontSize: '0.7rem',
+                  fontWeight: 800,
+                  textTransform: 'uppercase',
+                  letterSpacing: '0.14em',
+                  padding: '4px 12px',
+                  borderRadius: '999px',
+                  backgroundColor: 'rgba(255,255,255,0.14)',
+                  color: activeTheme.cssVars['--theme-accent-soft'],
+                }}
+              >
+                <Sparkles size={12} />
+                {activeTheme.badgeText}
+              </span>
+              <button
+                type="button"
+                onClick={() => playSeasonalJingle(activeTheme.id)}
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '5px',
+                  fontSize: '0.68rem',
+                  fontWeight: 700,
+                  padding: '4px 10px',
+                  borderRadius: '999px',
+                  backgroundColor: activeTheme.cssVars['--theme-accent'],
+                  color: '#FFFFFF',
+                  cursor: 'pointer',
+                }}
+              >
+                <span>♪ {getJingleButtonLabel(activeTheme.id)}</span>
+              </button>
+            </div>
+          )}
+          <h1 style={{ fontSize: isMobile ? '1.4rem' : '1.75rem', fontWeight: 800, color: activeTheme.id !== 'default' ? '#FFFFFF' : 'var(--text-primary)', letterSpacing: '-0.02em' }}>
             HosOS Enterprise Portal
           </h1>
-          <p style={{ fontSize: isMobile ? '0.78rem' : '0.875rem', color: 'var(--text-secondary)', marginTop: '4px' }}>
+          <p style={{ fontSize: isMobile ? '0.78rem' : '0.875rem', color: activeTheme.id !== 'default' ? 'rgba(255,255,255,0.82)' : 'var(--text-secondary)', marginTop: '4px' }}>
             {ENTERPRISE_ORG.name} • {ENTERPRISE_ORG.registrationNumber} • Ogori, Kogi State, Nigeria
           </p>
         </div>

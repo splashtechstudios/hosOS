@@ -39,6 +39,7 @@ import {
 import { StaffUser } from '@hosos/types';
 import { ENTERPRISE_ORG } from '@/lib/mockData';
 import { canAccessView, hasPermission } from '@/lib/rbac';
+import { useCRMTheme } from '@/components/CRMThemeProvider';
 
 interface SidebarProps {
   currentView: string;
@@ -77,6 +78,7 @@ export default function Sidebar({
 }: SidebarProps) {
   const [searchFilter, setSearchFilter] = useState('');
   const [rbacRevision, setRbacRevision] = useState(0);
+  const { activeTheme } = useCRMTheme();
 
   // Dynamically re-evaluate view clearance when Superadmin modifies RBAC matrix
   React.useEffect(() => {
@@ -177,7 +179,8 @@ export default function Sidebar({
         display: 'flex',
         alignItems: 'center',
         gap: '10px',
-        backgroundColor: '#FFFFFF',
+        background: activeTheme.id !== 'default' ? activeTheme.cssVars['--theme-dark-gradient'] : '#FFFFFF',
+        color: activeTheme.id !== 'default' ? '#FFFFFF' : 'var(--text-primary)',
       }}>
         <div style={{
           width: '36px',
@@ -202,25 +205,38 @@ export default function Sidebar({
           <div style={{
             fontSize: '0.875rem',
             fontWeight: 800,
-            color: 'var(--text-primary)',
+            color: activeTheme.id !== 'default' ? '#FFFFFF' : 'var(--text-primary)',
             letterSpacing: '-0.02em',
             display: 'flex',
             alignItems: 'center',
             gap: '6px',
           }}>
             <span>Osieka Resort</span>
-            <span className="badge badge-brand" style={{ fontSize: '0.6rem', padding: '1px 5px' }}>
-              CRM
+            <span
+              className="badge badge-brand"
+              style={
+                activeTheme.id !== 'default'
+                  ? {
+                      fontSize: '0.58rem',
+                      padding: '1px 6px',
+                      backgroundColor: activeTheme.cssVars['--theme-accent'],
+                      color: '#FFFFFF',
+                      borderColor: 'transparent',
+                    }
+                  : { fontSize: '0.6rem', padding: '1px 5px' }
+              }
+            >
+              {activeTheme.id !== 'default' ? activeTheme.shortName : 'CRM'}
             </span>
           </div>
           <div style={{
             fontSize: '0.7rem',
-            color: 'var(--text-muted)',
+            color: activeTheme.id !== 'default' ? 'rgba(255,255,255,0.78)' : 'var(--text-muted)',
             whiteSpace: 'nowrap',
             overflow: 'hidden',
             textOverflow: 'ellipsis',
           }}>
-            HosOS Enterprise PMS
+            {activeTheme.id !== 'default' ? activeTheme.seasonLabel : 'HosOS Enterprise PMS'}
           </div>
         </div>
 

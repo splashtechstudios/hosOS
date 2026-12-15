@@ -51,6 +51,16 @@ export interface SeasonalThemeDefinition {
     '--theme-banner-accent': string;
     '--theme-border': string;
   };
+  crmVars: {
+    '--bg-primary': string;
+    '--bg-secondary': string;
+    '--brand-primary': string;
+    '--brand-hover': string;
+    '--brand-active': string;
+    '--brand-bg': string;
+    '--brand-border': string;
+    '--crm-top-strip': string;
+  };
 }
 
 export const DEFAULT_THEME_CONFIG: SiteThemeConfigData = {
@@ -97,6 +107,16 @@ export const SEASONAL_THEMES: Record<SeasonalThemeId, SeasonalThemeDefinition> =
       '--theme-banner-accent': '#E8A574',
       '--theme-border': 'rgba(61, 37, 22, 0.14)',
     },
+    crmVars: {
+      '--bg-primary': '#F8FAFC',
+      '--bg-secondary': '#F1F5F9',
+      '--brand-primary': '#2563EB',
+      '--brand-hover': '#1D4ED8',
+      '--brand-active': '#1E40AF',
+      '--brand-bg': '#EFF6FF',
+      '--brand-border': '#BFDBFE',
+      '--crm-top-strip': 'linear-gradient(90deg, #2563EB 0%, #1D4ED8 100%)',
+    },
   },
 
   christmas: {
@@ -135,6 +155,16 @@ export const SEASONAL_THEMES: Record<SeasonalThemeId, SeasonalThemeDefinition> =
       '--theme-banner-text': '#FFFDF9',
       '--theme-banner-accent': '#F3D27A',
       '--theme-border': 'rgba(18, 53, 36, 0.14)',
+    },
+    crmVars: {
+      '--bg-primary': '#F6F8F5',
+      '--bg-secondary': '#ECF1EC',
+      '--brand-primary': '#166534',
+      '--brand-hover': '#14532D',
+      '--brand-active': '#0F3D22',
+      '--brand-bg': '#ECFDF5',
+      '--brand-border': '#A7F3D0',
+      '--crm-top-strip': 'linear-gradient(90deg, #123524 0%, #B91C1C 50%, #D4AF37 78%, #123524 100%)',
     },
   },
 
@@ -175,6 +205,16 @@ export const SEASONAL_THEMES: Record<SeasonalThemeId, SeasonalThemeDefinition> =
       '--theme-banner-accent': '#F0CE75',
       '--theme-border': 'rgba(15, 23, 42, 0.14)',
     },
+    crmVars: {
+      '--bg-primary': '#F8F7F3',
+      '--bg-secondary': '#EFECE3',
+      '--brand-primary': '#B4831D',
+      '--brand-hover': '#966B14',
+      '--brand-active': '#78540D',
+      '--brand-bg': '#FEFCE8',
+      '--brand-border': '#FDE68A',
+      '--crm-top-strip': 'linear-gradient(90deg, #0F172A 0%, #C8962E 50%, #0F172A 100%)',
+    },
   },
 
   valentine: {
@@ -213,6 +253,16 @@ export const SEASONAL_THEMES: Record<SeasonalThemeId, SeasonalThemeDefinition> =
       '--theme-banner-text': '#FFFDFD',
       '--theme-banner-accent': '#FBCFE8',
       '--theme-border': 'rgba(74, 21, 37, 0.14)',
+    },
+    crmVars: {
+      '--bg-primary': '#FDF7F8',
+      '--bg-secondary': '#F7EAEE',
+      '--brand-primary': '#BE185D',
+      '--brand-hover': '#9D174D',
+      '--brand-active': '#831843',
+      '--brand-bg': '#FDF2F8',
+      '--brand-border': '#FBCFE8',
+      '--crm-top-strip': 'linear-gradient(90deg, #4A1525 0%, #BE185D 50%, #F4A6C1 78%, #4A1525 100%)',
     },
   },
 
@@ -253,6 +303,17 @@ export const SEASONAL_THEMES: Record<SeasonalThemeId, SeasonalThemeDefinition> =
       '--theme-banner-accent': '#F5D06B',
       '--theme-border': 'rgba(158, 42, 43, 0.16)',
     },
+    crmVars: {
+      '--bg-primary': '#FAF6EE',
+      '--bg-secondary': '#F1E8D8',
+      '--brand-primary': '#9E2A2B',
+      '--brand-hover': '#7F1D1D',
+      '--brand-active': '#631717',
+      '--brand-bg': '#FEF2F2',
+      '--brand-border': '#FECACA',
+      '--crm-top-strip':
+        'repeating-linear-gradient(90deg, #9E2A2B 0px, #9E2A2B 20px, #E6B84C 20px, #E6B84C 32px, #1E5631 32px, #1E5631 52px)',
+    },
   },
 
   easter: {
@@ -291,6 +352,16 @@ export const SEASONAL_THEMES: Record<SeasonalThemeId, SeasonalThemeDefinition> =
       '--theme-banner-text': '#FCFDF9',
       '--theme-banner-accent': '#F4D58D',
       '--theme-border': 'rgba(31, 58, 46, 0.14)',
+    },
+    crmVars: {
+      '--bg-primary': '#F5F8F2',
+      '--bg-secondary': '#EBF1E5',
+      '--brand-primary': '#2D6A4F',
+      '--brand-hover': '#1B4332',
+      '--brand-active': '#143326',
+      '--brand-bg': '#ECFDF5',
+      '--brand-border': '#A7F3D0',
+      '--crm-top-strip': 'linear-gradient(90deg, #1B4332 0%, #D4A017 50%, #6D4C7D 100%)',
     },
   },
 };

@@ -1,10 +1,10 @@
 import React from 'react';
+import CRMThemeProvider from '@/components/CRMThemeProvider';
 
 export default function CRMLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
-  return <div className="hosos-crm-root">{children}</div>;
+  return <CRMThemeProvider>{children}</CRMThemeProvider>;
 }
-
