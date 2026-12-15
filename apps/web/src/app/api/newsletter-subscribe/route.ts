@@ -1,7 +1,7 @@
 import { type NextRequest, NextResponse } from "next/server"
 import { connectToDatabase } from "@/lib/mongodb"
 import { EmailSubscriber, IEmailSubscriber } from "@/models/MessageBoard"
-import { upsertSubscriberInFallbackStore } from "@/app/api/messages/route"
+import { upsertSubscriberInFallbackStore } from "@/lib/messageStore"
 
 export async function POST(request: NextRequest) {
   try {

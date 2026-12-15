@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { connectToDatabase } from '@/lib/mongodb';
+import { getSessionFromRequest } from '@/lib/auth';
 import { SiteThemeConfig } from '@/models/SiteThemeConfig';
 import {
   DEFAULT_THEME_CONFIG,
@@ -59,8 +60,31 @@ export async function GET() {
   });
 }
 
+const THEME_ADMIN_ROLES = new Set(['SUPERADMIN', 'OWNER', 'GENERAL_MANAGER', 'ADMIN']);
+
 export async function PUT(req: NextRequest) {
   try {
+    const session = getSessionFromRequest(req);
+    if (process.env.NODE_ENV === 'production') {
+      if (!session) {
+        return NextResponse.json(
+          { success: false, error: 'Authentication required to update website themes.' },
+          { status: 401 }
+        );
+      }
+      if (!THEME_ADMIN_ROLES.has((session.role || '').toUpperCase())) {
+        return NextResponse.json(
+          { success: false, error: 'Insufficient permissions to modify website themes.' },
+          { status: 403 }
+        );
+      }
+    } else if (session && !THEME_ADMIN_ROLES.has((session.role || '').toUpperCase())) {
+      return NextResponse.json(
+        { success: false, error: 'Insufficient permissions to modify website themes.' },
+        { status: 403 }
+      );
+    }
+
     const body = await req.json();
     const mode: ThemeControlMode = body.mode === 'MANUAL' ? 'MANUAL' : 'AUTO';
     const manualThemeId: SeasonalThemeId =

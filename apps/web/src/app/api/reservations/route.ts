@@ -3,7 +3,7 @@ import { connectToDatabase } from '@/lib/mongodb';
 import { Reservation, IReservation } from '@/models/Reservation';
 import { AuditLog } from '@/models/AuditLog';
 import { EmailSubscriber } from '@/models/MessageBoard';
-import { upsertSubscriberInFallbackStore } from '@/app/api/messages/route';
+import { upsertSubscriberInFallbackStore } from '@/lib/messageStore';
 
 export const dynamic = 'force-dynamic';
 

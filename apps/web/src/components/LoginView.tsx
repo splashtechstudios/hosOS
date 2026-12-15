@@ -29,19 +29,20 @@ interface LoginViewProps {
 export default function LoginView({ onLoginSuccess }: LoginViewProps) {
   const { showConfirm, showSuccess, showFailed, showToast } = useFeedback();
   const { activeTheme } = useCRMTheme();
+  const isDevMode = process.env.NODE_ENV !== 'production';
   const [mode, setMode] = useState<'LOGIN' | 'CREATE_ADMIN'>('LOGIN');
 
-  // Login form state
-  const [email, setEmail] = useState('admin@osiekaresort.ng');
-  const [password, setPassword] = useState('Admin123!');
+  // Login form state (only pre-filled in non-production development)
+  const [email, setEmail] = useState(isDevMode ? 'admin@osiekaresort.ng' : '');
+  const [password, setPassword] = useState(isDevMode ? 'Admin123!' : '');
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
 
   // Create Admin form state
-  const [adminName, setAdminName] = useState('Engnr Omole');
-  const [adminEmail, setAdminEmail] = useState('admin@osiekaresort.ng');
-  const [adminPassword, setAdminPassword] = useState('Admin123!');
-  const [adminPin, setAdminPin] = useState('1001');
+  const [adminName, setAdminName] = useState(isDevMode ? 'Engnr Omole' : '');
+  const [adminEmail, setAdminEmail] = useState(isDevMode ? 'admin@osiekaresort.ng' : '');
+  const [adminPassword, setAdminPassword] = useState(isDevMode ? 'Admin123!' : '');
+  const [adminPin, setAdminPin] = useState(isDevMode ? '1001' : '');
 
   // Seed status state
   const [seedStatus, setSeedStatus] = useState<string | null>(null);
@@ -235,7 +236,7 @@ export default function LoginView({ onLoginSuccess }: LoginViewProps) {
     }}>
       
       {/* Container Card */}
-      <div style={{ width: '100%', maxWidth: '980px', display: 'flex', flexDirection: 'column', gap: '20px' }}>
+      <div style={{ width: '100%', maxWidth: isDevMode ? '980px' : '460px', display: 'flex', flexDirection: 'column', gap: '20px' }}>
         
         {/* Brand Header */}
         <div style={{ textAlign: 'center', padding: '4px 0' }}>
@@ -288,10 +289,10 @@ export default function LoginView({ onLoginSuccess }: LoginViewProps) {
           </p>
         </div>
 
-        {/* Main Grid: Login Box + Seed Accounts Grid (Responsive Stacking on Mobile) */}
+        {/* Main Grid: Login Box (+ Seed Accounts Grid in Dev Mode Only) */}
         <div style={{
           display: 'grid',
-          gridTemplateColumns: isMobile ? '1fr' : '1fr 1.3fr',
+          gridTemplateColumns: isMobile || !isDevMode ? '1fr' : '1fr 1.3fr',
           gap: isMobile ? '16px' : '20px',
           alignItems: 'stretch',
         }}>
@@ -482,11 +483,12 @@ export default function LoginView({ onLoginSuccess }: LoginViewProps) {
 
             {/* Bottom info */}
             <div style={{ marginTop: '20px', paddingTop: '16px', borderTop: '1px solid var(--border-color)', fontSize: '0.75rem', color: 'var(--text-muted)', textAlign: 'center' }}>
-              Connected to MongoDB Atlas cluster0.8nmwbry.mongodb.net
+              HosOS Encrypted Staff Authentication
             </div>
           </div>
 
-          {/* Right Column: Pre-Seeded Staff Role Accounts for Instant Login */}
+          {/* Right Column: Pre-Seeded Staff Role Accounts (Development Mode Only) */}
+          {isDevMode && (
           <div className="ent-card" style={{ padding: '24px', display: 'flex', flexDirection: 'column' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
               <div>
@@ -570,6 +572,7 @@ export default function LoginView({ onLoginSuccess }: LoginViewProps) {
             </div>
 
           </div>
+          )}
 
         </div>
 

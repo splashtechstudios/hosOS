@@ -1,11 +1,5 @@
 import mongoose from 'mongoose';
 
-const MONGODB_URI = process.env.MONGODB_URI || "mongodb+srv://splashtechstudios_db_user:tihVPfWmCW2gkE5N@cluster0.8nmwbry.mongodb.net/hosos?retryWrites=true&w=majority";
-
-if (!MONGODB_URI) {
-  throw new Error('Please define the MONGODB_URI environment variable');
-}
-
 /**
  * Global is used here to maintain a cached connection across hot reloads
  * in development. This prevents connections growing exponentially
@@ -17,16 +11,22 @@ interface GlobalMongoose {
 }
 
 declare global {
+  // eslint-disable-next-line no-var
   var mongooseGlobal: GlobalMongoose | undefined;
 }
 
-let cached: GlobalMongoose = global.mongooseGlobal || { conn: null, promise: null };
+const cached: GlobalMongoose = global.mongooseGlobal || { conn: null, promise: null };
 
 if (!global.mongooseGlobal) {
   global.mongooseGlobal = cached;
 }
 
 export async function connectToDatabase() {
+  const mongoUri = process.env.MONGODB_URI;
+  if (!mongoUri) {
+    throw new Error('MONGODB_URI environment variable is not configured.');
+  }
+
   if (cached.conn) {
     return cached.conn;
   }
@@ -37,13 +37,16 @@ export async function connectToDatabase() {
       serverSelectionTimeoutMS: 2500,
     };
 
-    cached.promise = mongoose.connect(MONGODB_URI, opts).then((m) => {
-      console.log('Connected to MongoDB Atlas: hosos database');
-      return m;
-    }).catch(err => {
-      console.error('Failed to connect to MongoDB Atlas:', err);
-      throw err;
-    });
+    cached.promise = mongoose
+      .connect(mongoUri, opts)
+      .then((m) => {
+        console.log('Connected to MongoDB Atlas: hosos database');
+        return m;
+      })
+      .catch((err) => {
+        console.error('Failed to connect to MongoDB Atlas:', err);
+        throw err;
+      });
   }
 
   try {

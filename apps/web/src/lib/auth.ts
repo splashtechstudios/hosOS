@@ -2,8 +2,16 @@ import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import { NextRequest, NextResponse } from 'next/server';
 
-const JWT_SECRET = process.env.JWT_SECRET || 'hosos_enterprise_jwt_super_secret_key_2026';
 const TOKEN_NAME = 'hosos_session_token';
+
+function getJwtSecret(): string {
+  const secret = process.env.JWT_SECRET;
+  if (secret) return secret;
+  if (process.env.NODE_ENV === 'production') {
+    throw new Error('JWT_SECRET environment variable must be set in production.');
+  }
+  return 'hosos_dev_only_jwt_secret_not_for_prod';
+}
 
 export interface AuthTokenPayload {
   userId: string;
@@ -29,12 +37,12 @@ export async function comparePassword(plainText: string, hashedOrPlain: string):
 }
 
 export function signJwt(payload: AuthTokenPayload): string {
-  return jwt.sign(payload, JWT_SECRET, { expiresIn: '7d' });
+  return jwt.sign(payload, getJwtSecret(), { expiresIn: '7d' });
 }
 
 export function verifyJwt(token: string): AuthTokenPayload | null {
   try {
-    return jwt.verify(token, JWT_SECRET) as AuthTokenPayload;
+    return jwt.verify(token, getJwtSecret()) as AuthTokenPayload;
   } catch (err) {
     return null;
   }
