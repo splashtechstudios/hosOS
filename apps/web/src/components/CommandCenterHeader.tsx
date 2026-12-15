@@ -32,11 +32,10 @@ import {
   Palette,
   Sun,
   MessageSquare,
-  Mail,
-  Volume2
+  Mail
 } from 'lucide-react';
 import { useCRMTheme } from '@/components/CRMThemeProvider';
-import { playSeasonalJingle, getJingleButtonLabel } from '@/lib/seasonalAudio';
+import { SeasonalHeaderTrim } from '@/components/SeasonalHeaderTrim';
 
 interface CommandCenterHeaderProps {
   currentView: string;
@@ -68,7 +67,7 @@ export default function CommandCenterHeader({
   const [selectedCmdIndex, setSelectedCmdIndex] = useState(0);
   const [unreadCount, setUnreadCount] = useState(0);
   const [isMobile, setIsMobile] = useState(false);
-  const { activeTheme: activeWebsiteTheme } = useCRMTheme();
+  const { activeTheme: activeWebsiteTheme, config: themeConfig } = useCRMTheme();
   const [notifications, setNotifications] = useState<
     Array<{
       id: string;
@@ -337,27 +336,6 @@ export default function CommandCenterHeader({
 
         {/* Right Section: Website Theme Pill, Quick Expense, Notification & User */}
         <div style={{ display: 'flex', alignItems: 'center', gap: isMobile ? '8px' : '10px', marginLeft: isMobile ? 'auto' : '0' }}>
-          {!isMobile && activeWebsiteTheme.id !== 'default' && (
-            <button
-              type="button"
-              onClick={() => playSeasonalJingle(activeWebsiteTheme.id)}
-              title={getJingleButtonLabel(activeWebsiteTheme.id)}
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                width: '32px',
-                height: '32px',
-                borderRadius: 'var(--radius-sm)',
-                backgroundColor: 'var(--brand-bg)',
-                border: '1px solid var(--brand-border)',
-                color: 'var(--brand-primary)',
-                cursor: 'pointer',
-              }}
-            >
-              <Volume2 size={14} />
-            </button>
-          )}
           {!isMobile && canAccessView(currentUser?.role, 'website-themes', currentUser?.id) && (
             <button
               type="button"
@@ -628,6 +606,12 @@ export default function CommandCenterHeader({
             )}
           </div>
         </div>
+        {/* Sticky Seasonal Trim Anchored to Bottom of CRM Header */}
+        <SeasonalHeaderTrim
+          theme={activeWebsiteTheme}
+          enabled={themeConfig.enableAmbientEffects}
+          variant="crm"
+        />
       </header>
 
       {/* Global Command Palette Dialog (⌘K) */}

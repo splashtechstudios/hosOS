@@ -30,7 +30,6 @@ import {
   ChevronLeft,
   ChevronRight,
   Expand,
-  Volume2,
 } from "lucide-react"
 import Image from "next/image"
 import Link from "next/link"
@@ -40,7 +39,7 @@ import { NewsletterSection } from "@/components/newsletter-section"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { HeroSlider } from "@/components/hero-slider"
 import { SeasonalExperienceCard } from "@/components/SeasonalExperienceCard"
-import { playSeasonalJingle, getJingleButtonLabel } from "@/lib/seasonalAudio"
+import { SeasonalHeaderTrim } from "@/components/SeasonalHeaderTrim"
 import { Toaster } from "@/components/ui/toaster"
 import { toast } from "@/hooks/use-toast"
 import {
@@ -93,7 +92,6 @@ function OsiekaResortContent() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const [isScrolled, setIsScrolled] = useState(false)
   const [bannerDismissed, setBannerDismissed] = useState(false)
-  const [isJinglePlaying, setIsJinglePlaying] = useState(false)
 
   // Gallery Lightbox State
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null)
@@ -504,6 +502,13 @@ function OsiekaResortContent() {
             )}
           </div>
         </nav>
+
+        {/* Sticky Seasonal Garland & Hanging Ornaments Anchored to Bottom of Header */}
+        <SeasonalHeaderTrim
+          theme={activeTheme}
+          enabled={themeConfig.enableAmbientEffects}
+          variant="public"
+        />
       </header>
 
       {/* Full-Bleed Hero Slider */}
@@ -1886,30 +1891,6 @@ function OsiekaResortContent() {
             <ChevronRight className="w-6 h-6" />
           </button>
         </div>
-      )}
-
-      {/* Floating Festive Jingle / Chime Pill (Seasonal Editions Only) */}
-      {activeTheme.id !== "default" && themeConfig.enableAmbientEffects && (
-        <button
-          type="button"
-          onClick={() => {
-            if (playSeasonalJingle(activeTheme.id)) {
-              setIsJinglePlaying(true)
-              setTimeout(() => setIsJinglePlaying(false), 3200)
-            }
-          }}
-          className="fixed bottom-5 right-5 z-40 inline-flex items-center gap-2 px-4 py-2.5 rounded-full text-xs font-bold text-white shadow-2xl border border-white/25 backdrop-blur-md transition-transform hover:scale-105 active:scale-95"
-          style={{ background: "var(--theme-dark-gradient)" }}
-          title={getJingleButtonLabel(activeTheme.id)}
-        >
-          <Volume2
-            className={`w-4 h-4 ${isJinglePlaying ? "animate-pulse" : ""}`}
-            style={{ color: "var(--theme-accent-soft)" }}
-          />
-          <span className="hidden sm:inline">
-            {isJinglePlaying ? "Playing..." : getJingleButtonLabel(activeTheme.id)}
-          </span>
-        </button>
       )}
 
       {/* Booking Modal */}

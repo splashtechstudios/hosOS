@@ -1,10 +1,9 @@
 "use client"
 
-import React, { useState } from "react"
+import React from "react"
 import { Button } from "@/components/ui/button"
-import { CalendarDays, Volume2, Sparkles, CheckCircle2 } from "lucide-react"
+import { CalendarDays, Sparkles, CheckCircle2 } from "lucide-react"
 import { SeasonalThemeDefinition, SeasonalThemeId } from "@/lib/seasonalThemes"
-import { playSeasonalJingle, getJingleButtonLabel } from "@/lib/seasonalAudio"
 
 interface SeasonalExperienceCardProps {
   theme: SeasonalThemeDefinition
@@ -234,20 +233,10 @@ export function SeasonalExperienceCard({
   theme,
   onBookSeasonalStay,
 }: SeasonalExperienceCardProps) {
-  const [isPlaying, setIsPlaying] = useState(false)
-
   if (theme.id === "default") return null
 
   const content = SEASONAL_CONTENT[theme.id]
   if (!content) return null
-
-  const handlePlayJingle = () => {
-    const played = playSeasonalJingle(theme.id)
-    if (played) {
-      setIsPlaying(true)
-      setTimeout(() => setIsPlaying(false), 3200)
-    }
-  }
 
   return (
     <section className="pt-10 sm:pt-14 pb-2">
@@ -304,16 +293,6 @@ export function SeasonalExperienceCard({
                 >
                   <CalendarDays className="w-4 h-4" />
                   {theme.bannerCta}
-                </Button>
-
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={handlePlayJingle}
-                  className="rounded-full px-5 h-11 text-xs sm:text-sm font-semibold bg-white/10 border-white/30 text-white hover:bg-white/20 gap-2 active:scale-95"
-                >
-                  <Volume2 className={`w-4 h-4 ${isPlaying ? "animate-pulse" : ""}`} style={{ color: "var(--theme-accent-soft)" }} />
-                  {isPlaying ? "Playing Festive Chime..." : getJingleButtonLabel(theme.id)}
                 </Button>
               </div>
             </div>

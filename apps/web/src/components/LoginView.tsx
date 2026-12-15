@@ -20,7 +20,6 @@ import { useFeedback } from '@/context/FeedbackContext';
 import { SEEDED_ACCOUNTS } from '@/lib/seededAccounts';
 import { ENTERPRISE_ORG } from '@/lib/mockData';
 import { useCRMTheme } from '@/components/CRMThemeProvider';
-import { playSeasonalJingle, getJingleButtonLabel } from '@/lib/seasonalAudio';
 
 interface LoginViewProps {
   onLoginSuccess: (user: StaffUser) => void;
@@ -288,24 +287,6 @@ export default function LoginView({ onLoginSuccess }: LoginViewProps) {
                 <Sparkles size={12} />
                 {activeTheme.badgeText}
               </span>
-              <button
-                type="button"
-                onClick={() => playSeasonalJingle(activeTheme.id)}
-                style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '5px',
-                  fontSize: '0.68rem',
-                  fontWeight: 700,
-                  padding: '4px 10px',
-                  borderRadius: '999px',
-                  backgroundColor: activeTheme.cssVars['--theme-accent'],
-                  color: '#FFFFFF',
-                  cursor: 'pointer',
-                }}
-              >
-                <span>♪ {getJingleButtonLabel(activeTheme.id)}</span>
-              </button>
             </div>
           )}
           <h1 style={{ fontSize: isMobile ? '1.4rem' : '1.75rem', fontWeight: 800, color: activeTheme.id !== 'default' ? '#FFFFFF' : 'var(--text-primary)', letterSpacing: '-0.02em' }}>
