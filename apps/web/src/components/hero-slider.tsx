@@ -103,12 +103,14 @@ export function HeroSlider({
 
   const slide = heroSlides[currentSlide]
   const eyebrowText =
-    currentSlide === 0 && activeTheme.heroTaglineOverride ? activeTheme.heroTaglineOverride : slide.tag
+    activeTheme.id !== "default" && activeTheme.clearGreeting
+      ? `${activeTheme.clearGreeting} • Osieka Resort, Ogori`
+      : slide.tag
 
   return (
     <section
       id="home"
-      className="relative min-h-[620px] sm:min-h-[680px] lg:min-h-[760px] lg:h-[92vh] max-h-[920px] overflow-hidden flex flex-col justify-center"
+      className="relative min-h-[540px] sm:min-h-[600px] lg:min-h-[660px] lg:h-[82vh] max-h-[800px] overflow-hidden flex flex-col justify-center"
       style={{ backgroundColor: "var(--theme-ink-deep)" }}
     >
       {/* Slides Container */}
@@ -140,12 +142,8 @@ export function HeroSlider({
       {/* Subtle Seasonal Ambient Effects */}
       <SeasonalAmbientLayer theme={activeTheme} enabled={enableAmbientEffects} />
 
-      {/* Content Overlay — Spacious Vertical Rhythm Above Quick-Booking Bar */}
-      <div
-        className={`relative z-10 w-full ${
-          hasTopBanner ? "pt-36 sm:pt-40" : "pt-28 sm:pt-32"
-        } pb-28 sm:pb-36`}
-      >
+      {/* Content Overlay — Airy & Uncluttered */}
+      <div className="relative z-10 w-full pt-24 sm:pt-28 pb-24 sm:pb-28">
         <div className="osieka-container relative flex items-center justify-between gap-4">
           {/* Left Arrow */}
           <button
@@ -192,10 +190,10 @@ export function HeroSlider({
               {slide.description}
             </p>
 
-            <div className="flex flex-col sm:flex-row gap-3 sm:gap-4 justify-center items-center w-full max-w-md mx-auto sm:max-w-none">
+            <div className="flex flex-col sm:flex-row gap-3 justify-center items-center w-full max-w-md mx-auto sm:max-w-none">
               <Button
                 size="lg"
-                className="text-white font-bold text-xs sm:text-sm px-7 sm:px-8 h-12 sm:h-13 rounded-full shadow-xl shadow-black/30 transform hover:-translate-y-0.5 transition-all duration-200 gap-2 w-full sm:w-auto active:scale-95 border border-white/20"
+                className="text-white font-semibold text-xs sm:text-sm px-7 h-11 sm:h-12 rounded-full shadow-lg transform hover:-translate-y-0.5 transition-all duration-200 gap-2 w-full sm:w-auto active:scale-95"
                 style={{ backgroundColor: "var(--theme-accent)" }}
                 onClick={onBookNow}
               >
@@ -205,20 +203,12 @@ export function HeroSlider({
               <Button
                 size="lg"
                 variant="outline"
-                className="text-white border-white/40 hover:bg-white hover:text-[#23140B] font-semibold text-xs sm:text-sm px-7 sm:px-8 h-12 sm:h-13 rounded-full bg-black/30 backdrop-blur-md transform hover:-translate-y-0.5 transition-all duration-200 gap-2 w-full sm:w-auto active:scale-95"
+                className="text-white border-white/40 hover:bg-white hover:text-[#23140B] font-medium text-xs sm:text-sm px-7 h-11 sm:h-12 rounded-full bg-black/25 backdrop-blur-md transform hover:-translate-y-0.5 transition-all duration-200 gap-2 w-full sm:w-auto active:scale-95"
                 onClick={onSeeMenu}
               >
                 <Utensils className="w-4 h-4 shrink-0" style={{ color: "var(--theme-accent-soft)" }} />
                 Explore Dining &amp; Lounge
               </Button>
-            </div>
-
-            {/* Policy Pill */}
-            <div className="mt-6 inline-flex items-center gap-2 text-[11px] sm:text-xs text-white/90 bg-black/45 backdrop-blur-md px-4 py-2 rounded-full border border-white/20 max-w-full text-left">
-              <ShieldCheck className="w-4 h-4 shrink-0" style={{ color: "var(--theme-accent-soft)" }} />
-              <span className="leading-tight">
-                Reservations honoured upon payment confirmation • Direct Concierge Support
-              </span>
             </div>
           </div>
 
@@ -233,30 +223,19 @@ export function HeroSlider({
         </div>
       </div>
 
-      {/* Slide Indicators — Positioned cleanly above the Quick-Booking Card */}
-      <div className="absolute bottom-16 sm:bottom-20 left-1/2 -translate-x-1/2 z-20 flex items-center gap-2">
+      {/* Slide Indicators */}
+      <div className="absolute bottom-14 sm:bottom-16 left-1/2 -translate-x-1/2 z-20 flex items-center gap-2">
         {heroSlides.map((_, index) => (
           <button
             key={index}
             onClick={() => goToSlide(index)}
-            className={`h-2 rounded-full transition-all duration-300 ${
-              index === currentSlide ? "w-8 sm:w-10" : "w-2 sm:w-2.5 bg-white/45 hover:bg-white/80"
+            className={`h-1.5 rounded-full transition-all duration-300 ${
+              index === currentSlide ? "w-7 sm:w-9" : "w-1.5 sm:w-2 bg-white/45 hover:bg-white/80"
             }`}
             style={index === currentSlide ? { backgroundColor: "var(--theme-accent)" } : undefined}
             aria-label={`Go to slide ${index + 1}`}
           />
         ))}
-      </div>
-
-      {/* Bottom Progress Bar */}
-      <div className="absolute bottom-0 left-0 w-full h-1 bg-white/15 z-20">
-        <div
-          className="h-full transition-all duration-500 ease-out"
-          style={{
-            width: `${((currentSlide + 1) / heroSlides.length) * 100}%`,
-            background: "linear-gradient(90deg, var(--theme-secondary) 0%, var(--theme-accent) 60%, var(--theme-accent-soft) 100%)",
-          }}
-        />
       </div>
     </section>
   )

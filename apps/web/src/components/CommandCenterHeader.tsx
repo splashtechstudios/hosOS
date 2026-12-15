@@ -36,6 +36,7 @@ import {
 } from 'lucide-react';
 import { useCRMTheme } from '@/components/CRMThemeProvider';
 import { SeasonalHeaderTrim } from '@/components/SeasonalHeaderTrim';
+import { LottieAnimation } from '@/components/LottieAnimation';
 
 interface CommandCenterHeaderProps {
   currentView: string;
@@ -253,18 +254,42 @@ export default function CommandCenterHeader({
           )}
 
           {!isMobile && (
-            <span
-              style={{
-                fontSize: '0.78rem',
-                fontWeight: 600,
-                color: 'var(--text-secondary)',
-                whiteSpace: 'nowrap',
-                overflow: 'hidden',
-                textOverflow: 'ellipsis',
-              }}
-            >
-              {getBreadcrumbTitle()}
-            </span>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0 }}>
+              <span
+                style={{
+                  fontSize: '0.78rem',
+                  fontWeight: 600,
+                  color: 'var(--text-secondary)',
+                  whiteSpace: 'nowrap',
+                  overflow: 'hidden',
+                  textOverflow: 'ellipsis',
+                }}
+              >
+                {getBreadcrumbTitle()}
+              </span>
+              {activeWebsiteTheme.id !== 'default' && activeWebsiteTheme.clearGreeting && (
+                <span
+                  className="badge badge-brand"
+                  style={{ fontSize: '0.7rem', padding: '2px 9px', fontWeight: 700, gap: '5px' }}
+                >
+                  <LottieAnimation
+                    src={
+                      activeWebsiteTheme.id === 'christmas'
+                        ? '/animations/bell.json'
+                        : activeWebsiteTheme.id === 'new_year'
+                          ? '/animations/fireworks.json'
+                          : activeWebsiteTheme.id === 'valentine'
+                            ? '/animations/heart-sparkle.json'
+                            : activeWebsiteTheme.id === 'ovia'
+                              ? '/animations/confetti.json'
+                              : '/animations/blossom.json'
+                    }
+                    style={{ width: '16px', height: '16px' }}
+                  />
+                  <span>{activeWebsiteTheme.clearGreeting}!</span>
+                </span>
+              )}
+            </div>
           )}
 
           {/* Mobile Brand Identity Logo (Icon Only) */}

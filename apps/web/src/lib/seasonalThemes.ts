@@ -24,6 +24,7 @@ export interface SeasonalThemeDefinition {
   seasonLabel: string;
   scheduleDescription: string;
   description: string;
+  clearGreeting: string;
   badgeText: string;
   bannerTitle: string;
   bannerSubtitle: string;
@@ -80,6 +81,7 @@ export const SEASONAL_THEMES: Record<SeasonalThemeId, SeasonalThemeDefinition> =
     scheduleDescription: 'Default when no holiday or festival is active',
     description:
       'Signature organic eco-luxury palette: warm Ogori sand, deep espresso wood, sunset terracotta, and lagoon teal.',
+    clearGreeting: '',
     badgeText: 'Signature Resort Theme',
     bannerTitle: '',
     bannerSubtitle: '',
@@ -127,6 +129,7 @@ export const SEASONAL_THEMES: Record<SeasonalThemeId, SeasonalThemeDefinition> =
     scheduleDescription: 'Auto: Dec 1 – Dec 29',
     description:
       'Warm evergreen pine, festive crimson, champagne gold, and crisp winter-ivory accents with subtle snowfall shimmer.',
+    clearGreeting: 'Merry Christmas',
     badgeText: 'Merry Christmas • Festive Season',
     bannerTitle: 'Season’s Greetings from Osieka Resort',
     bannerSubtitle:
@@ -176,6 +179,7 @@ export const SEASONAL_THEMES: Record<SeasonalThemeId, SeasonalThemeDefinition> =
     scheduleDescription: 'Auto: Dec 30 – Jan 7',
     description:
       'Refined midnight obsidian-navy paired with celebratory champagne gold and luminous ivory for New Year getaways.',
+    clearGreeting: 'Happy New Year',
     badgeText: 'Happy New Year • Gala Edition',
     bannerTitle: 'Welcome the New Year at Osieka Resort',
     bannerSubtitle:
@@ -225,7 +229,8 @@ export const SEASONAL_THEMES: Record<SeasonalThemeId, SeasonalThemeDefinition> =
     scheduleDescription: 'Auto: Feb 7 – Feb 16',
     description:
       'Velvet burgundy, romantic rose-crimson, warm blush parchment, and rose-gold accents designed for couples retreats.',
-    badgeText: 'Valentine’s Edition • Couples Retreat',
+    clearGreeting: 'Happy Valentine’s Day',
+    badgeText: 'Happy Valentine’s Day • Couples Retreat',
     bannerTitle: 'A Romantic Escape Awaits in Ogori',
     bannerSubtitle:
       'Treat your loved one to candlelit dining, VIP suites, and starlit bonfire evenings this Valentine’s season.',
@@ -274,7 +279,8 @@ export const SEASONAL_THEMES: Record<SeasonalThemeId, SeasonalThemeDefinition> =
     scheduleDescription: 'Auto: Apr 15 – Apr 30 (Ovia Osese Period)',
     description:
       'Honouring Ogori’s iconic Ovia Osese celebration with royal coral-crimson, woven heritage gold, lush palm emerald, and warm ceremonial parchment.',
-    badgeText: 'Ovia Osese • Celebrating Ogori Heritage',
+    clearGreeting: 'Happy Ovia Osese Festival',
+    badgeText: 'Happy Ovia Osese • Ogori Heritage',
     bannerTitle: 'Welcome Home for Ovia Osese in Ogori!',
     bannerSubtitle:
       'Celebrate Ogori’s proudest cultural festival in serene solar-powered comfort — reserve early for family & homecoming guests.',
@@ -324,6 +330,7 @@ export const SEASONAL_THEMES: Record<SeasonalThemeId, SeasonalThemeDefinition> =
     scheduleDescription: 'Auto: Holy Week through Easter Week (computed annually)',
     description:
       'Fresh olive-meadow emerald, sunlit lily-gold, soft dawn-ivory, and serene royal-plum touches for Easter family getaways.',
+    clearGreeting: 'Happy Easter',
     badgeText: 'Happy Easter • Family & Renewal Retreat',
     bannerTitle: 'Happy Easter from Osieka Resort',
     bannerSubtitle:

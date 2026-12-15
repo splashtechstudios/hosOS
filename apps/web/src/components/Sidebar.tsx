@@ -179,8 +179,7 @@ export default function Sidebar({
         display: 'flex',
         alignItems: 'center',
         gap: '10px',
-        background: activeTheme.id !== 'default' ? activeTheme.cssVars['--theme-dark-gradient'] : '#FFFFFF',
-        color: activeTheme.id !== 'default' ? '#FFFFFF' : 'var(--text-primary)',
+        backgroundColor: '#FFFFFF',
       }}>
         <div style={{
           width: '36px',
@@ -192,7 +191,7 @@ export default function Sidebar({
           justifyContent: 'center',
           overflow: 'hidden',
           border: '1px solid var(--border-color)',
-          boxShadow: '0 2px 4px rgba(0, 0, 0, 0.08)',
+          boxShadow: '0 1px 3px rgba(0, 0, 0, 0.06)',
           flexShrink: 0,
         }}>
           <img
@@ -205,38 +204,25 @@ export default function Sidebar({
           <div style={{
             fontSize: '0.875rem',
             fontWeight: 800,
-            color: activeTheme.id !== 'default' ? '#FFFFFF' : 'var(--text-primary)',
+            color: 'var(--text-primary)',
             letterSpacing: '-0.02em',
             display: 'flex',
             alignItems: 'center',
             gap: '6px',
           }}>
             <span>Osieka Resort</span>
-            <span
-              className="badge badge-brand"
-              style={
-                activeTheme.id !== 'default'
-                  ? {
-                      fontSize: '0.58rem',
-                      padding: '1px 6px',
-                      backgroundColor: activeTheme.cssVars['--theme-accent'],
-                      color: '#FFFFFF',
-                      borderColor: 'transparent',
-                    }
-                  : { fontSize: '0.6rem', padding: '1px 5px' }
-              }
-            >
+            <span className="badge badge-brand" style={{ fontSize: '0.58rem', padding: '1px 6px' }}>
               {activeTheme.id !== 'default' ? activeTheme.shortName : 'CRM'}
             </span>
           </div>
           <div style={{
             fontSize: '0.7rem',
-            color: activeTheme.id !== 'default' ? 'rgba(255,255,255,0.78)' : 'var(--text-muted)',
+            color: 'var(--text-muted)',
             whiteSpace: 'nowrap',
             overflow: 'hidden',
             textOverflow: 'ellipsis',
           }}>
-            {activeTheme.id !== 'default' ? activeTheme.seasonLabel : 'HosOS Enterprise PMS'}
+            HosOS Enterprise PMS
           </div>
         </div>
 

@@ -40,6 +40,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { HeroSlider } from "@/components/hero-slider"
 import { SeasonalExperienceCard } from "@/components/SeasonalExperienceCard"
 import { SeasonalHeaderTrim } from "@/components/SeasonalHeaderTrim"
+import { SeasonalFloatingWidget } from "@/components/SeasonalFloatingWidget"
 import { Toaster } from "@/components/ui/toaster"
 import { toast } from "@/hooks/use-toast"
 import {
@@ -278,52 +279,11 @@ function OsiekaResortContent() {
         color: "var(--theme-ink)",
       }}
     >
-      {/* Fixed Header Stack: Optional Seasonal Ribbon + Glass Navigation Bar */}
+      {/* Single Slim Glass Navigation Bar + Featherlight Sticky Seasonal Trim */}
       <header className="fixed top-0 inset-x-0 z-50">
-        {showSeasonalBanner && (
-          <div
-            className="text-xs px-3 py-2 border-b border-white/15"
-            style={{
-              background: "var(--theme-banner-bg)",
-              color: "var(--theme-banner-text)",
-            }}
-          >
-            <div className="osieka-container flex items-center justify-between gap-3">
-              <div className="flex items-center gap-2 min-w-0">
-                <Sparkles className="w-3.5 h-3.5 shrink-0" style={{ color: "var(--theme-banner-accent)" }} />
-                <p className="truncate font-medium text-[11px] sm:text-xs">
-                  <strong style={{ color: "var(--theme-banner-accent)" }}>{activeTheme.bannerTitle}</strong>
-                  <span className="hidden md:inline text-white/85"> — {activeTheme.bannerSubtitle}</span>
-                </p>
-              </div>
-              <div className="flex items-center gap-2 shrink-0">
-                <button
-                  type="button"
-                  onClick={() => handleOpenBooking("vip")}
-                  className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider px-3 py-1 rounded-full transition hover:opacity-90"
-                  style={{
-                    backgroundColor: "var(--theme-banner-accent)",
-                    color: "#1B120C",
-                  }}
-                >
-                  {activeTheme.bannerCta}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setBannerDismissed(true)}
-                  aria-label="Dismiss seasonal banner"
-                  className="p-1 rounded-full hover:bg-white/15 text-white/75 hover:text-white transition"
-                >
-                  <X className="w-3.5 h-3.5" />
-                </button>
-              </div>
-            </div>
-          </div>
-        )}
-
         <nav
           className={`w-full backdrop-blur-md border-b transition-all duration-300 ${
-            isScrolled ? "shadow-md py-2" : "shadow-sm py-2.5 sm:py-3"
+            isScrolled ? "shadow-sm py-2" : "py-2.5"
           }`}
           style={{
             backgroundColor: "color-mix(in srgb, var(--theme-bg) 94%, transparent)",
@@ -517,38 +477,28 @@ function OsiekaResortContent() {
         onSeeMenu={() => scrollToSection("restaurant")}
         activeTheme={activeTheme}
         enableAmbientEffects={themeConfig.enableAmbientEffects}
-        hasTopBanner={showSeasonalBanner}
+        hasTopBanner={false}
       />
 
-      {/* Floating Quick-Reservation Bar */}
-      <div className="relative z-30 -mt-12 sm:-mt-16 osieka-container">
+      {/* Lightweight Floating Quick-Reservation Bar */}
+      <div className="relative z-30 -mt-10 sm:-mt-12 osieka-container">
         <div
-          className="rounded-3xl shadow-2xl border p-5 sm:p-7 lg:p-8"
+          className="rounded-2xl shadow-lg border p-4 sm:p-6"
           style={{
             backgroundColor: "var(--theme-surface)",
             borderColor: "var(--theme-border)",
           }}
         >
-          <div className="grid lg:grid-cols-12 gap-5 lg:gap-6 items-end">
-            <div className="lg:col-span-4 space-y-1.5">
-              <div
-                className="inline-flex items-center gap-1.5 text-[10px] sm:text-[11px] font-bold uppercase tracking-[0.16em] px-3 py-1 rounded-full"
-                style={{
-                  color: "var(--theme-secondary)",
-                  backgroundColor: "var(--theme-bg)",
-                }}
-              >
-                <ShieldCheck className="w-3.5 h-3.5" />
-                Direct Resort Booking
-              </div>
+          <div className="grid lg:grid-cols-12 gap-4 lg:gap-6 items-end">
+            <div className="lg:col-span-4 space-y-1">
               <h2
-                className="font-osieka-serif text-xl sm:text-2xl lg:text-[26px] font-bold leading-tight"
+                className="font-osieka-serif text-lg sm:text-2xl font-bold leading-tight"
                 style={{ color: "var(--theme-ink-deep)" }}
               >
-                Plan Your Escape to Osieka
+                Plan Your Stay at Osieka
               </h2>
               <p className="text-xs leading-relaxed" style={{ color: "var(--theme-muted)" }}>
-                Rooms are honoured upon payment confirmation with instant WhatsApp &amp; phone concierge follow-up.
+                Instant concierge follow-up • Rooms honoured upon payment confirmation.
               </p>
             </div>
 
@@ -641,36 +591,37 @@ function OsiekaResortContent() {
               </div>
             </div>
           </div>
+        </div>
 
-          {/* Hospitality Credentials Strip */}
-          <div
-            className="grid grid-cols-2 lg:grid-cols-4 gap-3 mt-5 pt-5 border-t text-xs"
-            style={{ borderColor: "var(--theme-border)" }}
-          >
-            {[
-              { icon: Sun, title: "100% Off-Grid Solar", sub: "Silent 24/7 Clean Microgrid" },
-              { icon: Wind, title: "Solar Inverter AC", sub: "In Every Lodge & VIP Suite" },
-              { icon: Star, title: "5.0★ Guest Rated", sub: "Verified Google Reviews" },
-              { icon: MapPin, title: "Ayeromi, Ogori", sub: "Serene Hills of Kogi State" },
-            ].map((item) => (
-              <div key={item.title} className="flex items-center gap-2.5">
-                <div
-                  className="w-8 h-8 rounded-xl flex items-center justify-center shrink-0"
-                  style={{ backgroundColor: "var(--theme-bg)", color: "var(--theme-accent)" }}
-                >
-                  <item.icon className="w-4 h-4" />
+        {/* Clean, Borderless Hospitality Credentials Strip */}
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mt-5 px-1 text-xs">
+          {[
+            { icon: Sun, title: "100% Off-Grid Solar", sub: "Silent 24/7 Microgrid" },
+            { icon: Wind, title: "Solar Inverter AC", sub: "Every Lodge & Suite" },
+            { icon: Star, title: "5.0★ Guest Rated", sub: "Verified Google Reviews" },
+            { icon: MapPin, title: "Ayeromi, Ogori", sub: "Hills of Kogi State" },
+          ].map((item) => (
+            <div key={item.title} className="flex items-center gap-2.5">
+              <div
+                className="w-8 h-8 rounded-xl flex items-center justify-center shrink-0 border"
+                style={{
+                  backgroundColor: "var(--theme-surface)",
+                  borderColor: "var(--theme-border)",
+                  color: "var(--theme-accent)",
+                }}
+              >
+                <item.icon className="w-4 h-4" />
+              </div>
+              <div className="min-w-0">
+                <div className="font-semibold truncate" style={{ color: "var(--theme-ink-deep)" }}>
+                  {item.title}
                 </div>
-                <div className="min-w-0">
-                  <div className="font-bold truncate" style={{ color: "var(--theme-ink-deep)" }}>
-                    {item.title}
-                  </div>
-                  <div className="text-[11px] truncate" style={{ color: "var(--theme-muted)" }}>
-                    {item.sub}
-                  </div>
+                <div className="text-[11px] truncate" style={{ color: "var(--theme-muted)" }}>
+                  {item.sub}
                 </div>
               </div>
-            ))}
-          </div>
+            </div>
+          ))}
         </div>
       </div>
 
@@ -990,18 +941,21 @@ function OsiekaResortContent() {
             </Card>
           </div>
 
-          {/* Amenities Banner */}
+          {/* Airy Light-Surface Amenities Bar */}
           <div
-            className="text-white rounded-3xl p-6 sm:p-9 shadow-xl border border-white/15"
-            style={{ background: "var(--theme-dark-gradient)" }}
+            className="rounded-2xl p-6 sm:p-8 border shadow-sm"
+            style={{
+              backgroundColor: "var(--theme-bg)",
+              borderColor: "var(--theme-border)",
+            }}
           >
             <h3
-              className="font-osieka-serif text-lg sm:text-2xl font-bold text-center mb-6 tracking-wide"
-              style={{ color: "var(--theme-accent-soft)" }}
+              className="font-osieka-serif text-base sm:text-xl font-bold text-center mb-6 tracking-wide"
+              style={{ color: "var(--theme-ink-deep)" }}
             >
               Every Lodge at Osieka Resort Includes
             </h3>
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4 sm:gap-6 text-center">
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4 sm:gap-5 text-center">
               {[
                 { icon: Lightbulb, title: "100% Solar Power", sub: "24/7 Off-Grid Microgrid" },
                 { icon: Wind, title: "Air Conditioning", sub: "Solar Inverter AC" },
@@ -1011,16 +965,24 @@ function OsiekaResortContent() {
               ].map((item, idx) => (
                 <div
                   key={item.title}
-                  className={`flex flex-col items-center gap-2 ${idx === 4 ? "col-span-2 sm:col-span-1" : ""}`}
+                  className={`flex flex-col items-center gap-1.5 ${idx === 4 ? "col-span-2 sm:col-span-1" : ""}`}
                 >
                   <div
-                    className="w-11 h-11 rounded-2xl bg-white/10 border border-white/15 flex items-center justify-center"
-                    style={{ color: "var(--theme-accent-soft)" }}
+                    className="w-10 h-10 rounded-xl border flex items-center justify-center"
+                    style={{
+                      backgroundColor: "var(--theme-surface)",
+                      borderColor: "var(--theme-border)",
+                      color: "var(--theme-accent)",
+                    }}
                   >
-                    <item.icon className="w-5 h-5" />
+                    <item.icon className="w-4 h-4" />
                   </div>
-                  <span className="text-xs sm:text-sm font-bold text-white">{item.title}</span>
-                  <span className="text-[11px] text-white/70 leading-tight">{item.sub}</span>
+                  <span className="text-xs sm:text-sm font-semibold" style={{ color: "var(--theme-ink-deep)" }}>
+                    {item.title}
+                  </span>
+                  <span className="text-[11px] leading-tight" style={{ color: "var(--theme-muted)" }}>
+                    {item.sub}
+                  </span>
                 </div>
               ))}
             </div>
@@ -1892,6 +1854,13 @@ function OsiekaResortContent() {
           </button>
         </div>
       )}
+
+      {/* Floating Bottom-Right Seasonal Icon & Cinematic Christmas Audio Widget */}
+      <SeasonalFloatingWidget
+        theme={activeTheme}
+        enabled={themeConfig.enableAmbientEffects}
+        onBookStay={() => handleOpenBooking("vip")}
+      />
 
       {/* Booking Modal */}
       <BookingModal

@@ -47,8 +47,6 @@ import { canAccessView, getDefaultViewForRole, VIEW_TITLES, isSidebarEnabledForR
 import ErrorBoundary from '@/components/ErrorBoundary';
 
 import { FeedbackProvider, useFeedback } from '@/context/FeedbackContext';
-import { useCRMTheme } from '@/components/CRMThemeProvider';
-import { Sparkles, Palette, X } from 'lucide-react';
 
 export default function HosOSApp() {
   return (
@@ -62,8 +60,6 @@ export default function HosOSApp() {
 
 function HosOSAppInner() {
   const { showConfirm, showSuccess, showFailed, showToast } = useFeedback();
-  const { activeTheme, config: themeConfig } = useCRMTheme();
-  const [crmBannerDismissed, setCrmBannerDismissed] = useState(false);
 
   // Authentication State - Defaults to null: Default landing page is Auth View
   const [currentUser, setCurrentUser] = useState<StaffUser | null>(null);
@@ -759,72 +755,6 @@ function HosOSAppInner() {
 
         {/* Dynamic Submenu View Router with RBAC Role Enforcement */}
         <main style={{ flex: 1, padding: isMobileScreen ? '0 12px 30px 12px' : '0 24px 60px 24px', maxWidth: '1440px', width: '100%', margin: '0 auto' }}>
-          {/* Tasteful Seasonal Edition Strip across inner CRM workspaces */}
-          {activeTheme.id !== 'default' && themeConfig.enableSeasonalBanner && !crmBannerDismissed && (
-            <div
-              style={{
-                marginTop: '14px',
-                padding: '10px 16px',
-                borderRadius: '10px',
-                background: activeTheme.cssVars['--theme-banner-bg'],
-                color: activeTheme.cssVars['--theme-banner-text'],
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                gap: '12px',
-                flexWrap: 'wrap',
-                boxShadow: '0 4px 14px rgba(0, 0, 0, 0.08)',
-              }}
-            >
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '0.78rem', minWidth: 0 }}>
-                <Sparkles size={15} color={activeTheme.cssVars['--theme-banner-accent']} style={{ flexShrink: 0 }} />
-                <span style={{ fontWeight: 800, color: activeTheme.cssVars['--theme-banner-accent'] }}>
-                  {activeTheme.badgeText}
-                </span>
-                <span style={{ opacity: 0.85 }}>— {activeTheme.bannerTitle}</span>
-              </div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                {canAccessView(currentUser?.role, 'website-themes', currentUser?.id) && currentView !== 'website-themes' && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setHubSubView(null);
-                      setCurrentView('website-themes');
-                    }}
-                    style={{
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: '5px',
-                      padding: '4px 10px',
-                      borderRadius: '999px',
-                      backgroundColor: 'rgba(255,255,255,0.16)',
-                      color: '#FFFFFF',
-                      fontSize: '0.7rem',
-                      fontWeight: 700,
-                      cursor: 'pointer',
-                    }}
-                  >
-                    <Palette size={12} />
-                    <span>Manage Theme</span>
-                  </button>
-                )}
-                <button
-                  type="button"
-                  onClick={() => setCrmBannerDismissed(true)}
-                  aria-label="Dismiss seasonal workspace ribbon"
-                  style={{
-                    background: 'transparent',
-                    color: 'rgba(255,255,255,0.75)',
-                    padding: '4px',
-                    display: 'inline-flex',
-                    cursor: 'pointer',
-                  }}
-                >
-                  <X size={14} />
-                </button>
-              </div>
-            </div>
-          )}
           
           {/* RBAC 403 Security Screen if unauthorized */}
           {!canAccessView(currentUser?.role, currentView, currentUser?.id) ? (

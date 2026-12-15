@@ -20,6 +20,7 @@ import { useFeedback } from '@/context/FeedbackContext';
 import { SEEDED_ACCOUNTS } from '@/lib/seededAccounts';
 import { ENTERPRISE_ORG } from '@/lib/mockData';
 import { useCRMTheme } from '@/components/CRMThemeProvider';
+import { LottieAnimation } from '@/components/LottieAnimation';
 
 interface LoginViewProps {
   onLoginSuccess: (user: StaffUser) => void;
@@ -237,29 +238,19 @@ export default function LoginView({ onLoginSuccess }: LoginViewProps) {
       <div style={{ width: '100%', maxWidth: '980px', display: 'flex', flexDirection: 'column', gap: '20px' }}>
         
         {/* Brand Header */}
-        <div
-          style={{
-            textAlign: 'center',
-            padding: activeTheme.id !== 'default' ? '22px 20px' : '4px 0',
-            borderRadius: '16px',
-            background: activeTheme.id !== 'default' ? activeTheme.cssVars['--theme-dark-gradient'] : 'transparent',
-            color: activeTheme.id !== 'default' ? '#FFFFFF' : 'var(--text-primary)',
-            boxShadow: activeTheme.id !== 'default' ? '0 12px 28px rgba(0,0,0,0.14)' : 'none',
-            border: activeTheme.id !== 'default' ? '1px solid rgba(255,255,255,0.14)' : 'none',
-          }}
-        >
+        <div style={{ textAlign: 'center', padding: '4px 0' }}>
           <div style={{
             display: 'inline-flex',
             alignItems: 'center',
             justifyContent: 'center',
-            width: isMobile ? '52px' : '64px',
-            height: isMobile ? '52px' : '64px',
+            width: isMobile ? '50px' : '58px',
+            height: isMobile ? '50px' : '58px',
             borderRadius: '14px',
             backgroundColor: '#FFFFFF',
-            boxShadow: '0 4px 14px rgba(0, 0, 0, 0.14)',
+            boxShadow: '0 2px 10px rgba(0, 0, 0, 0.06)',
             marginBottom: '10px',
             overflow: 'hidden',
-            border: '2px solid var(--brand-primary)',
+            border: '1.5px solid var(--brand-border)',
           }}>
             <img
               src="/osieka-logo.jpg"
@@ -268,31 +259,30 @@ export default function LoginView({ onLoginSuccess }: LoginViewProps) {
             />
           </div>
           {activeTheme.id !== 'default' && (
-            <div style={{ marginBottom: '8px', display: 'flex', justifyContent: 'center', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-              <span
-                style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '6px',
-                  fontSize: '0.7rem',
-                  fontWeight: 800,
-                  textTransform: 'uppercase',
-                  letterSpacing: '0.14em',
-                  padding: '4px 12px',
-                  borderRadius: '999px',
-                  backgroundColor: 'rgba(255,255,255,0.14)',
-                  color: activeTheme.cssVars['--theme-accent-soft'],
-                }}
-              >
-                <Sparkles size={12} />
-                {activeTheme.badgeText}
+            <div style={{ marginBottom: '8px', display: 'flex', justifyContent: 'center', alignItems: 'center', gap: '6px' }}>
+              <span className="badge badge-brand" style={{ fontSize: '0.75rem', padding: '4px 12px', fontWeight: 700, gap: '6px' }}>
+                <LottieAnimation
+                  src={
+                    activeTheme.id === 'christmas'
+                      ? '/animations/snowman.json'
+                      : activeTheme.id === 'new_year'
+                        ? '/animations/fireworks.json'
+                        : activeTheme.id === 'valentine'
+                          ? '/animations/heart-sparkle.json'
+                          : activeTheme.id === 'ovia'
+                            ? '/animations/drum.json'
+                            : '/animations/bouquet.json'
+                  }
+                  style={{ width: '18px', height: '18px' }}
+                />
+                <span>{activeTheme.clearGreeting}! — {activeTheme.seasonLabel}</span>
               </span>
             </div>
           )}
-          <h1 style={{ fontSize: isMobile ? '1.4rem' : '1.75rem', fontWeight: 800, color: activeTheme.id !== 'default' ? '#FFFFFF' : 'var(--text-primary)', letterSpacing: '-0.02em' }}>
+          <h1 style={{ fontSize: isMobile ? '1.35rem' : '1.65rem', fontWeight: 800, color: 'var(--text-primary)', letterSpacing: '-0.02em' }}>
             HosOS Enterprise Portal
           </h1>
-          <p style={{ fontSize: isMobile ? '0.78rem' : '0.875rem', color: activeTheme.id !== 'default' ? 'rgba(255,255,255,0.82)' : 'var(--text-secondary)', marginTop: '4px' }}>
+          <p style={{ fontSize: isMobile ? '0.78rem' : '0.85rem', color: 'var(--text-secondary)', marginTop: '4px' }}>
             {ENTERPRISE_ORG.name} • {ENTERPRISE_ORG.registrationNumber} • Ogori, Kogi State, Nigeria
           </p>
         </div>
