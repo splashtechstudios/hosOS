@@ -96,10 +96,9 @@ export async function POST(req: NextRequest) {
     if (type === 'PETTY_CASH' && pettyExpense) {
       sheet.energyExpenses.otherPettyExpenses.push({
         id: `petty-${Date.now()}`,
-        description: pettyExpense.description,
+        title: pettyExpense.description || 'Petty Cash Expense',
         amount: Number(pettyExpense.amount),
-        category: pettyExpense.paymentSource || 'CASH',
-        approvedBy: pettyExpense.approvedBy || staffName,
+        paidVia: pettyExpense.paymentSource || 'CASH',
       });
     } else if (type === 'DIESEL_FUEL' && dieselExpense) {
       sheet.energyExpenses.dieselLitresPurchased =
@@ -121,7 +120,7 @@ export async function POST(req: NextRequest) {
     // Audit log
     await AuditLog.create({
       roomNumber: 'GENERAL_EXPENSE',
-      category: 'AUDIT',
+      category: 'SYSTEM',
       headline: type === 'PETTY_CASH' ? `Petty Cash Outlay Recorded (₦${pettyExpense?.amount})` : `Generator Fuel Outlay Recorded (₦${dieselExpense?.totalCost})`,
       details: type === 'PETTY_CASH'
         ? `${staffName} logged petty cash expense: ${pettyExpense?.description} for ₦${Number(pettyExpense?.amount).toLocaleString()}`

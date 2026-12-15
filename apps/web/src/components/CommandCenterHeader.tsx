@@ -28,8 +28,18 @@ import {
   Sliders,
   Check,
   Flame,
-  Menu
+  Menu,
+  Palette,
+  Sun,
+  MessageSquare,
+  Mail
 } from 'lucide-react';
+import {
+  DEFAULT_THEME_CONFIG,
+  readCachedThemeConfig,
+  resolveActiveTheme,
+  SiteThemeConfigData,
+} from '@/lib/seasonalThemes';
 
 interface CommandCenterHeaderProps {
   currentView: string;
@@ -58,8 +68,21 @@ export default function CommandCenterHeader({
   const [isUserMenuOpen, setIsUserMenuOpen] = useState(false);
   const [isCmdPaletteOpen, setIsCmdPaletteOpen] = useState(false);
   const [cmdSearch, setCmdSearch] = useState('');
+  const [selectedCmdIndex, setSelectedCmdIndex] = useState(0);
   const [unreadCount, setUnreadCount] = useState(0);
   const [isMobile, setIsMobile] = useState(false);
+  const [themeConfig, setThemeConfig] = useState<SiteThemeConfigData>(DEFAULT_THEME_CONFIG);
+  const [notifications, setNotifications] = useState<
+    Array<{
+      id: string;
+      severity: string;
+      title: string;
+      desc: string;
+      time: string;
+      badgeClass: string;
+      targetView: string;
+    }>
+  >([]);
 
   useEffect(() => {
     const handleResize = () => setIsMobile(window.innerWidth < 1024);
@@ -67,6 +90,78 @@ export default function CommandCenterHeader({
     window.addEventListener('resize', handleResize);
     return () => window.removeEventListener('resize', handleResize);
   }, []);
+
+  // Load active website theme & live operational notifications
+  useEffect(() => {
+    setThemeConfig(readCachedThemeConfig());
+    fetch('/api/theme', { cache: 'no-store' })
+      .then((r) => r.json())
+      .then((d) => {
+        if (d.success && d.config) setThemeConfig(d.config);
+      })
+      .catch(() => {});
+
+    const onThemeChange = (e: Event) => {
+      const custom = e as CustomEvent<SiteThemeConfigData>;
+      setThemeConfig(custom.detail || readCachedThemeConfig());
+    };
+    window.addEventListener('hosos_theme_updated', onThemeChange);
+
+    // Fetch live operational alerts (unread contact messages & pending website bookings)
+    Promise.all([
+      fetch('/api/messages').then((r) => r.json()).catch(() => null),
+      fetch('/api/reservations').then((r) => r.json()).catch(() => null),
+    ]).then(([msgData, resData]) => {
+      const items: Array<{
+        id: string;
+        severity: string;
+        title: string;
+        desc: string;
+        time: string;
+        badgeClass: string;
+        targetView: string;
+      }> = [];
+
+      if (msgData?.success && Array.isArray(msgData.messages)) {
+        const unreadMsgs = msgData.messages.filter((m: any) => m.status === 'UNREAD').slice(0, 4);
+        unreadMsgs.forEach((m: any) => {
+          items.push({
+            id: `msg-${m.messageId || Math.random()}`,
+            severity: 'MESSAGE',
+            title: `Concierge Inquiry: ${m.fullName || m.firstName || 'Website Guest'}`,
+            desc: `${m.subject || 'Inquiry'} — ${(m.message || '').slice(0, 75)}`,
+            time: m.createdAt ? new Date(m.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'New',
+            badgeClass: 'badge-brand',
+            targetView: 'message-board',
+          });
+        });
+      }
+
+      if (resData?.success && Array.isArray(resData.reservations)) {
+        const pendingRes = resData.reservations
+          .filter((r: any) => r.status === 'PENDING_PAYMENT' || r.paymentStatus === 'AWAITING_PAYMENT')
+          .slice(0, 4);
+        pendingRes.forEach((r: any) => {
+          items.push({
+            id: `res-${r.reservationNumber || r._id || Math.random()}`,
+            severity: 'BOOKING',
+            title: `Pending Payment: ${r.guestName || 'Guest'} (${r.roomType || 'Suite'})`,
+            desc: `Check-in ${r.checkInDate || 'TBD'} • Ref ${r.reservationNumber || 'NEW'}`,
+            time: r.createdAt ? new Date(r.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'Pending',
+            badgeClass: 'badge-warning',
+            targetView: 'front-desk',
+          });
+        });
+      }
+
+      setNotifications(items);
+      setUnreadCount(items.length);
+    });
+
+    return () => window.removeEventListener('hosos_theme_updated', onThemeChange);
+  }, []);
+
+  const { theme: activeWebsiteTheme } = resolveActiveTheme(themeConfig);
 
   // Keyboard shortcut listener for ⌘K / Ctrl+K
   useEffect(() => {
@@ -85,52 +180,54 @@ export default function CommandCenterHeader({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, []);
 
-  // Notifications List
-  const notifications: Array<{
-    id: string;
-    severity: string;
-    title: string;
-    desc: string;
-    time: string;
-    badgeClass: string;
-  }> = [];
-
   // Command palette searchable items
   const cmdItems = [
     { id: 'dashboard', category: 'Navigation', title: 'Executive Overview & KPIs', icon: Building2 },
+    { id: 'front-desk', category: 'Operations', title: 'Hospitality Command Hub & Front Desk', icon: Hotel },
     { id: 'room-audit', category: 'Rooms Division', title: 'Room 360° Internal Audit (Live Room Ledger)', icon: ShieldCheck },
-    { id: 'front-desk', category: 'Rooms Division', title: 'Front Desk & Tape Chart Grid', icon: Hotel },
-    { id: 'crm-guests', category: 'CRM', title: 'VIP Guest Profiles & Folio Records', icon: UserPlus },
-    { id: 'crm-deals', category: 'CRM', title: 'Corporate Event Deals Pipeline (Kanban)', icon: FileText },
+    { id: 'halls-services', category: 'Operations', title: 'Halls, Venues & Event Banqueting', icon: Building2 },
+    { id: 'ancillary-services', category: 'Operations', title: 'Ancillary Operations Board (Laundry & Spa)', icon: Sparkles },
+    { id: 'message-board', category: 'Concierge', title: 'Contact Message Board (Live Inbox)', icon: MessageSquare },
+    { id: 'message-emails', category: 'Concierge', title: 'Email List & Dispatch Subscribers', icon: Mail },
     { id: 'pos', category: 'Food & Beverage', title: 'Restaurant & Bar Touchscreen POS', icon: UtensilsCrossed },
-    { id: 'inventory-tots', category: 'Stores & Stock', title: 'Bar Tot Dipstick & Shrinkage Audit', icon: Sliders },
-    { id: 'inventory-bom', category: 'Stores & Stock', title: 'Recipe Bill of Materials (BOM) & Food Costing', icon: FileText },
-    { id: 'facilities-generators', category: 'Infrastructure', title: 'Diesel Tank & 500kVA Generator Run Logs', icon: Fuel },
+    { id: 'accountant-audit', category: 'Finance', title: 'Audit & Reconciliation Desk (Sage Core)', icon: FileText },
     { id: 'night-audit', category: 'Finance', title: 'Automated Night Audit & Midnight Rollover', icon: FileText },
     { id: 'loss-prevention', category: 'Integrity', title: 'Loss Prevention & Void Watchlist', icon: AlertTriangle },
+    { id: 'website-themes', category: 'Website & Brand', title: 'Website Seasonal Themes (Christmas, Ovia, Easter...)', icon: Palette },
+    { id: 'inventory-tots', category: 'Stores & Stock', title: 'Bar Tot Dipstick & Shrinkage Audit', icon: Sliders },
+    { id: 'inventory-bom', category: 'Stores & Stock', title: 'Recipe Bill of Materials (BOM) & Food Costing', icon: FileText },
+    { id: 'facilities-generators', category: 'Infrastructure', title: 'Off-Grid Solar Microgrid & Power Saver', icon: Sun },
     { id: 'onboarding-directory', category: 'HR', title: 'Staff Directory (MongoDB Atlas Personnel)', icon: UserPlus },
     { id: 'rbac-matrix', category: 'Security', title: 'Multi-Role RBAC Matrix & Role Simulator', icon: ShieldCheck },
   ];
 
   const filteredCmdItems = cmdItems.filter(item =>
-    canAccessView(currentUser?.role, item.id) &&
+    canAccessView(currentUser?.role, item.id, currentUser?.id) &&
     (item.title.toLowerCase().includes(cmdSearch.toLowerCase()) ||
      item.category.toLowerCase().includes(cmdSearch.toLowerCase()))
   );
 
+  useEffect(() => {
+    setSelectedCmdIndex(0);
+  }, [cmdSearch, isCmdPaletteOpen]);
+
   const getBreadcrumbTitle = () => {
     switch (currentView) {
       case 'dashboard': return 'Executive & Reporting / Overview';
-      case 'night-audit': return 'Executive & Reporting / Night Audit & Rollover';
-      case 'loss-prevention': return 'Executive & Reporting / Loss Prevention Watchlist';
-      case 'crm-guests': return 'Guest & Corporate CRM / VIP Profiles';
-      case 'crm-deals': return 'Guest & Corporate CRM / Corporate Deals Pipeline';
+      case 'accountant-audit': return 'Finance & Audit Desk / Reconciliation';
+      case 'night-audit': return 'Finance & Audit Desk / Night Audit & Rollover';
+      case 'loss-prevention': return 'Finance & Audit Desk / Loss Prevention Watchlist';
+      case 'message-board': return 'Concierge / Contact Message Board';
+      case 'message-emails': return 'Concierge / Email Subscribers';
+      case 'halls-services': return 'Resort Operations / Halls & Event Venues';
+      case 'ancillary-services': return 'Resort Operations / Ancillary Operations';
       case 'room-audit': return 'Rooms Division / Room 360° Internal Audit';
-      case 'front-desk': return 'Rooms Division / Tape Chart & Room Grid';
+      case 'front-desk': return 'Resort Operations / Hospitality Command Hub';
       case 'pos': return 'Food & Beverage / Restaurant & Bar POS';
+      case 'website-themes': return 'Governance & Brand / Website Seasonal Themes';
       case 'inventory-tots': return 'Stores & Inventory / Bar Tot Dipstick Audit';
       case 'inventory-bom': return 'Stores & Inventory / Recipe Bill of Materials';
-      case 'facilities-generators': return 'Facilities & Energy / Diesel & Generator Logs';
+      case 'facilities-generators': return 'Facilities & Energy / Off-Grid Solar Microgrid';
       case 'onboarding-directory': return 'Human Resources / Personnel Directory';
       case 'rbac-matrix': return 'Security & Access / Multi-Role RBAC Matrix';
       default: return currentView;
@@ -154,9 +251,9 @@ export default function CommandCenterHeader({
         gap: '12px',
       }}>
         
-        {/* Left Section: Mobile Menu Trigger + Brand Identity */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-          {onToggleMobileMenu && (
+        {/* Left Section: Mobile Menu Trigger + Breadcrumb / Brand */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0 }}>
+          {isMobile && onToggleMobileMenu && (
             <button
               type="button"
               onClick={onToggleMobileMenu}
@@ -175,6 +272,21 @@ export default function CommandCenterHeader({
             >
               <Menu size={18} />
             </button>
+          )}
+
+          {!isMobile && (
+            <span
+              style={{
+                fontSize: '0.78rem',
+                fontWeight: 600,
+                color: 'var(--text-secondary)',
+                whiteSpace: 'nowrap',
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
+              }}
+            >
+              {getBreadcrumbTitle()}
+            </span>
           )}
 
           {/* Mobile Brand Identity Logo (Icon Only) */}
@@ -244,8 +356,32 @@ export default function CommandCenterHeader({
           </div>
         )}
 
-        {/* Right Section: Quick Expense (Plus Icon on Mobile), Notification & User */}
+        {/* Right Section: Website Theme Pill, Quick Expense, Notification & User */}
         <div style={{ display: 'flex', alignItems: 'center', gap: isMobile ? '8px' : '10px', marginLeft: isMobile ? 'auto' : '0' }}>
+          {!isMobile && canAccessView(currentUser?.role, 'website-themes', currentUser?.id) && (
+            <button
+              type="button"
+              onClick={() => onNavigate('website-themes')}
+              title="Manage seasonal & festival website themes"
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '6px',
+                padding: '6px 11px',
+                borderRadius: 'var(--radius-sm)',
+                backgroundColor: currentView === 'website-themes' ? 'var(--brand-bg)' : 'var(--bg-secondary)',
+                border: '1px solid var(--border-color)',
+                color: currentView === 'website-themes' ? 'var(--brand-primary)' : 'var(--text-secondary)',
+                fontSize: '0.74rem',
+                fontWeight: 700,
+                cursor: 'pointer',
+                whiteSpace: 'nowrap',
+              }}
+            >
+              <Palette size={13} color={activeWebsiteTheme.cssVars['--theme-accent']} />
+              <span>Theme: {activeWebsiteTheme.shortName}</span>
+            </button>
+          )}
           
           {/* Quick Expense / Diesel Trigger (Plus icon on mobile) */}
           {onOpenRecordExpense && (
@@ -367,12 +503,17 @@ export default function CommandCenterHeader({
                     notifications.map(n => (
                       <div
                         key={n.id}
+                        onClick={() => {
+                          onNavigate(n.targetView);
+                          setIsNotificationsOpen(false);
+                        }}
                         style={{
                           padding: '12px 16px',
                           borderBottom: '1px solid var(--border-subtle)',
                           display: 'flex',
                           flexDirection: 'column',
                           gap: '4px',
+                          cursor: 'pointer',
                           transition: 'background 0.15s ease',
                         }}
                       >
@@ -513,6 +654,26 @@ export default function CommandCenterHeader({
                 placeholder="Type a command or jump to room, deal, department..."
                 value={cmdSearch}
                 onChange={(e) => setCmdSearch(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'ArrowDown') {
+                    e.preventDefault();
+                    setSelectedCmdIndex((prev) =>
+                      filteredCmdItems.length ? (prev + 1) % filteredCmdItems.length : 0
+                    );
+                  } else if (e.key === 'ArrowUp') {
+                    e.preventDefault();
+                    setSelectedCmdIndex((prev) =>
+                      filteredCmdItems.length
+                        ? (prev - 1 + filteredCmdItems.length) % filteredCmdItems.length
+                        : 0
+                    );
+                  } else if (e.key === 'Enter' && filteredCmdItems[selectedCmdIndex]) {
+                    e.preventDefault();
+                    onNavigate(filteredCmdItems[selectedCmdIndex].id);
+                    setIsCmdPaletteOpen(false);
+                    setCmdSearch('');
+                  }
+                }}
                 style={{
                   flex: 1,
                   border: 'none',
@@ -547,15 +708,18 @@ export default function CommandCenterHeader({
                 Quick Navigation & Workspaces
               </div>
 
-              {filteredCmdItems.map(item => {
+              {filteredCmdItems.map((item, idx) => {
                 const IconComponent = item.icon;
+                const isSelected = idx === selectedCmdIndex;
                 return (
                   <div
                     key={item.id}
-                    className="cmd-palette-item"
+                    className={`cmd-palette-item ${isSelected ? 'selected' : ''}`}
+                    onMouseEnter={() => setSelectedCmdIndex(idx)}
                     onClick={() => {
                       onNavigate(item.id);
                       setIsCmdPaletteOpen(false);
+                      setCmdSearch('');
                     }}
                   >
                     <div style={{

@@ -404,6 +404,8 @@ export interface RoomTierConfig {
   features: string[];
   badgeColor: string;
   badgeBg: string;
+  colorTag: string;
+  colorBg: string;
 }
 
 export const HOSOS_ROOM_TIERS: RoomTierConfig[] = [
@@ -415,6 +417,8 @@ export const HOSOS_ROOM_TIERS: RoomTierConfig[] = [
     features: [...STANDARD_ROOM_AMENITIES],
     badgeColor: '#059669',
     badgeBg: '#ECFDF5',
+    colorTag: '#059669',
+    colorBg: '#ECFDF5',
   },
   {
     id: 'vip',
@@ -424,6 +428,8 @@ export const HOSOS_ROOM_TIERS: RoomTierConfig[] = [
     features: [...VIP_SUITE_AMENITIES],
     badgeColor: '#D97706',
     badgeBg: '#FFFBEB',
+    colorTag: '#D97706',
+    colorBg: '#FFFBEB',
   },
   {
     id: 'royal',
@@ -433,6 +439,8 @@ export const HOSOS_ROOM_TIERS: RoomTierConfig[] = [
     features: ['100% Off-Grid Solar Power', 'Solar Inverter AC', 'King Bed', 'Room Service', 'Luxury Shower'],
     badgeColor: '#2563EB',
     badgeBg: '#EFF6FF',
+    colorTag: '#2563EB',
+    colorBg: '#EFF6FF',
   },
   {
     id: 'villa',
@@ -442,6 +450,8 @@ export const HOSOS_ROOM_TIERS: RoomTierConfig[] = [
     features: ['100% Off-Grid Solar Power', 'Solar Inverter AC', 'Private Balcony', 'Executive King Bed', 'Priority Concierge'],
     badgeColor: '#7C3AED',
     badgeBg: '#F5F3FF',
+    colorTag: '#7C3AED',
+    colorBg: '#F5F3FF',
   },
 ];
 

@@ -33,6 +33,7 @@ import {
   Sparkles,
   MessageSquare,
   Mail,
+  Palette,
   X
 } from 'lucide-react';
 import { StaffUser } from '@hosos/types';
@@ -146,6 +147,7 @@ export default function Sidebar({
       icon: Building2,
       submenus: [
         { id: 'dashboard', label: 'Executive P&L Overview', icon: LayoutDashboard, tag: 'KPIs' },
+        { id: 'website-themes', label: 'Website Themes & Seasons', icon: Palette, tag: 'Themes' },
         { id: 'facilities-generators', label: 'Off-Grid Solar Microgrid', icon: Sun, tag: 'Pure Solar' },
         { id: 'onboarding-directory', label: 'Staff & Role Directory', icon: Users, tag: 'Atlas' },
         { id: 'rbac-matrix', label: 'Multi-Role RBAC Matrix', icon: Lock, tag: 'Governance' },

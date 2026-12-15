@@ -22,6 +22,7 @@ export const ROLE_VIEW_ACCESS: Record<ExtendedRole, string[]> = {
     'message-emails',
     'onboarding-directory',
     'rbac-matrix',
+    'website-themes',
   ],
   OWNER: [
     'dashboard',
@@ -38,6 +39,7 @@ export const ROLE_VIEW_ACCESS: Record<ExtendedRole, string[]> = {
     'message-emails',
     'onboarding-directory',
     'rbac-matrix',
+    'website-themes',
   ],
   MANAGER: [
     'daily-operations',
@@ -63,6 +65,7 @@ export const ROLE_VIEW_ACCESS: Record<ExtendedRole, string[]> = {
     'message-emails',
     'onboarding-directory',
     'rbac-matrix',
+    'website-themes',
   ],
   ACCOUNTANT: [
     'accountant-audit',
@@ -123,6 +126,7 @@ export const ROLE_VIEW_ACCESS: Record<ExtendedRole, string[]> = {
     'message-emails',
     'onboarding-directory',
     'rbac-matrix',
+    'website-themes',
   ],
 };
 
@@ -136,13 +140,13 @@ export const ROLE_DEFAULT_VIEW: Record<ExtendedRole, string> = {
   GENERAL_MANAGER: 'front-desk',
   ACCOUNTANT: 'accountant-audit',
   FRONT_DESK: 'front-desk',
-  CASHIER: 'front-desk',
-  WAITER: 'front-desk',
-  BARTENDER: 'front-desk',
-  CHEF: 'front-desk',
+  CASHIER: 'pos',
+  WAITER: 'pos',
+  BARTENDER: 'pos',
+  CHEF: 'pos',
   HOUSEKEEPING: 'front-desk',
   MAINTENANCE: 'room-audit',
-  STOREKEEPER: 'front-desk',
+  STOREKEEPER: 'inventory-tots',
   ADMIN: 'dashboard',
 };
 
@@ -170,6 +174,7 @@ export const VIEW_TITLES: Record<string, string> = {
   'facilities-generators': 'Off-Grid Solar Microgrid & Power Saver',
   'onboarding-directory': 'Staff Directory & Access',
   'rbac-matrix': 'Multi-Role RBAC Matrix',
+  'website-themes': 'Website Themes & Seasonal Editions',
 };
 
 export const RBAC_STORAGE_KEY = 'hosos_custom_rbac_matrix_v2';

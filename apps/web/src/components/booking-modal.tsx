@@ -326,9 +326,9 @@ _I understand that my reservation is only honoured and kept after payment confir
       <DialogContent className="sm:max-w-[960px] w-[95vw] sm:w-[90vw] max-h-[92vh] overflow-y-auto p-0 border border-[#3D2516]/25 bg-[#FAF7F2] text-[#3D2516] shadow-2xl rounded-2xl sm:rounded-3xl">
         {/* Cohesive Osieka Resort Header */}
         <div
-          className="text-[#FAF7F2] px-4 sm:px-8 py-4 sm:py-5 rounded-t-2xl sm:rounded-t-3xl border-b border-[#D97736]/35"
+          className="text-[#FAF7F2] px-4 sm:px-8 py-4 sm:py-5 rounded-t-2xl sm:rounded-t-3xl border-b border-white/15"
           style={{
-            background: "linear-gradient(135deg, #23140B 0%, #3D2516 60%, #2F594E 100%)",
+            background: "var(--theme-dark-gradient)",
           }}
         >
           <DialogHeader>
@@ -759,9 +759,9 @@ _I understand that my reservation is only honoured and kept after payment confir
               {/* Right 5 Columns: Live Itemized Rate Math + Payment Guarantee Card */}
               <div className="lg:col-span-5 space-y-4">
                 <div
-                  className="rounded-2xl p-4 sm:p-5 text-[#FAF7F2] shadow-xl border border-[#D97736]/40 space-y-3.5 sm:space-y-4"
+                  className="rounded-2xl p-4 sm:p-5 text-[#FAF7F2] shadow-xl border border-white/15 space-y-3.5 sm:space-y-4"
                   style={{
-                    background: "linear-gradient(155deg, #23140B 0%, #3D2516 70%, #2F594E 100%)",
+                    background: "var(--theme-dark-gradient)",
                   }}
                 >
                   <div className="flex items-center justify-between border-b border-[#FAF7F2]/15 pb-2.5">
@@ -850,7 +850,8 @@ _I understand that my reservation is only honoured and kept after payment confir
                       type="button"
                       onClick={() => handleSubmitReservation(true)}
                       disabled={createReservationInCRM.isPending}
-                      className="w-full bg-[#D97736] hover:bg-[#C06225] text-[#FAF7F2] font-bold py-5 sm:py-6 rounded-full gap-2 shadow-lg text-xs sm:text-sm active:scale-98"
+                      className="w-full text-[#FAF7F2] font-bold py-5 sm:py-6 rounded-full gap-2 shadow-lg text-xs sm:text-sm active:scale-98 hover:opacity-95"
+                      style={{ backgroundColor: "var(--theme-accent)" }}
                     >
                       <MessageSquare className="w-4 h-4" />
                       {createReservationInCRM.isPending

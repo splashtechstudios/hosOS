@@ -14,6 +14,7 @@ export interface IRoom {
   status: 'VACANT_CLEAN' | 'VACANT_DIRTY' | 'OCCUPIED' | 'OUT_OF_ORDER' | 'MAINTENANCE';
   currentGuestName?: string;
   currentFolioId?: string;
+  currentReservationId?: string;
   activeMaintenanceTicketId?: string;
   lastCleanedAt?: string;
   lastCleanedByStaffName?: string;
@@ -42,6 +43,7 @@ const RoomSchema = new Schema<IRoom>(
     },
     currentGuestName: { type: String },
     currentFolioId: { type: String },
+    currentReservationId: { type: String },
     activeMaintenanceTicketId: { type: String },
     lastCleanedAt: { type: String },
     lastCleanedByStaffName: { type: String },

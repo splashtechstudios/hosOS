@@ -143,8 +143,6 @@ export default function NightAuditView({ activeStaff }: { activeStaff: StaffUser
 
 ✅ Night Audit Locked. Operating Shifts Closed. Ready for Day Rollover.`;
 
-✅ Night Audit Locked. Operating Shifts Closed. Ready for Day Rollover.`;
-
   const handleSendWhatsApp = () => {
     const waUrl = `https://wa.me/${cleanPhone}?text=${encodeURIComponent(flashReportText)}`;
     window.open(waUrl, '_blank');

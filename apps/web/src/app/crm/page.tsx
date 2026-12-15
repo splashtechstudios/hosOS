@@ -22,6 +22,7 @@ import HospitalityHubView from '@/components/HospitalityHubView';
 import HallsAndServicesView from '@/components/HallsAndServicesView';
 import AncillaryOperationsView from '@/components/AncillaryOperationsView';
 import MessageBoardView from '@/components/MessageBoardView';
+import WebsiteThemesView from '@/components/WebsiteThemesView';
 import AddStaffModal from '@/components/AddStaffModal';
 import CheckInModal from '@/components/CheckInModal';
 import CheckOutModal from '@/components/CheckOutModal';
@@ -917,6 +918,26 @@ function HosOSAppInner() {
                   initialCategory={posInitialCategory === 'kitchen' ? 'Kitchen' : 'Bar'}
                   onBack={() => setHubSubView(null)}
                 />
+              )}
+
+              {currentView === 'pos' && (
+                <POSView
+                  rooms={rooms}
+                  activeStaff={currentUser}
+                  onPostChargeToRoom={handlePostChargeToRoom}
+                  initialCategory={
+                    currentUser.role === 'BARTENDER' ? 'Bar' : 'Kitchen'
+                  }
+                  onBack={
+                    canAccessView(currentUser.role, 'front-desk', currentUser.id)
+                      ? () => setCurrentView('front-desk')
+                      : undefined
+                  }
+                />
+              )}
+
+              {currentView === 'website-themes' && (
+                <WebsiteThemesView activeStaff={currentUser} />
               )}
 
               {(currentView === 'halls-services' || (currentView === 'front-desk' && hubSubView === 'halls')) && (

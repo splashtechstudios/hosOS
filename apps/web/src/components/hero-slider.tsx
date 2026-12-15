@@ -1,13 +1,18 @@
 "use client"
 
-import { useState, useEffect } from "react"
+import { useState, useEffect, useCallback } from "react"
 import { Button } from "@/components/ui/button"
-import { ChevronLeft, ChevronRight, ShieldCheck, CalendarDays, Utensils } from "lucide-react"
+import { ChevronLeft, ChevronRight, ShieldCheck, CalendarDays, Utensils, Sparkles } from "lucide-react"
 import Image from "next/image"
+import { SeasonalThemeDefinition, SEASONAL_THEMES } from "@/lib/seasonalThemes"
+import { SeasonalAmbientLayer } from "@/components/SeasonalAmbientLayer"
 
 interface HeroSliderProps {
   onBookNow: () => void
   onSeeMenu: () => void
+  activeTheme?: SeasonalThemeDefinition
+  enableAmbientEffects?: boolean
+  hasTopBanner?: boolean
 }
 
 const heroSlides = [
@@ -58,7 +63,13 @@ const heroSlides = [
   },
 ]
 
-export function HeroSlider({ onBookNow, onSeeMenu }: HeroSliderProps) {
+export function HeroSlider({
+  onBookNow,
+  onSeeMenu,
+  activeTheme = SEASONAL_THEMES.default,
+  enableAmbientEffects = true,
+  hasTopBanner = false,
+}: HeroSliderProps) {
   const [currentSlide, setCurrentSlide] = useState(0)
   const [isAutoPlaying, setIsAutoPlaying] = useState(true)
 
@@ -67,152 +78,183 @@ export function HeroSlider({ onBookNow, onSeeMenu }: HeroSliderProps) {
 
     const interval = setInterval(() => {
       setCurrentSlide((prev) => (prev + 1) % heroSlides.length)
-    }, 6000)
+    }, 6500)
 
     return () => clearInterval(interval)
   }, [isAutoPlaying])
 
-  const goToSlide = (index: number) => {
+  const goToSlide = useCallback((index: number) => {
     setCurrentSlide(index)
     setIsAutoPlaying(false)
     setTimeout(() => setIsAutoPlaying(true), 10000)
-  }
+  }, [])
 
-  const goToPrevious = () => {
+  const goToPrevious = useCallback(() => {
     setCurrentSlide((prev) => (prev - 1 + heroSlides.length) % heroSlides.length)
     setIsAutoPlaying(false)
     setTimeout(() => setIsAutoPlaying(true), 10000)
-  }
+  }, [])
 
-  const goToNext = () => {
+  const goToNext = useCallback(() => {
     setCurrentSlide((prev) => (prev + 1) % heroSlides.length)
     setIsAutoPlaying(false)
     setTimeout(() => setIsAutoPlaying(true), 10000)
-  }
+  }, [])
+
+  const slide = heroSlides[currentSlide]
+  const eyebrowText =
+    currentSlide === 0 && activeTheme.heroTaglineOverride ? activeTheme.heroTaglineOverride : slide.tag
 
   return (
-    <section id="home" className="relative min-h-[580px] sm:min-h-[660px] lg:h-[94vh] lg:min-h-[700px] overflow-hidden bg-[#23140B] flex flex-col justify-center">
+    <section
+      id="home"
+      className="relative min-h-[620px] sm:min-h-[680px] lg:min-h-[760px] lg:h-[92vh] max-h-[920px] overflow-hidden flex flex-col justify-center"
+      style={{ backgroundColor: "var(--theme-ink-deep)" }}
+    >
       {/* Slides Container */}
       <div className="absolute inset-0">
-        {heroSlides.map((slide, index) => (
+        {heroSlides.map((s, index) => (
           <div
-            key={slide.id}
+            key={s.id}
             className={`absolute inset-0 transition-all duration-1000 ease-out ${
               index === currentSlide ? "opacity-100 scale-100" : "opacity-0 scale-105"
             }`}
           >
             <Image
-              src={slide.image || "/placeholder.svg"}
-              alt={slide.title}
+              src={s.image || "/placeholder.svg"}
+              alt={s.title}
               fill
               className="object-cover"
               priority={index === 0}
             />
-            {/* Warm Espresso & Sunset Terracotta Cinematic Overlay */}
             <div
               className="absolute inset-0"
               style={{
-                background:
-                  "linear-gradient(180deg, rgba(35, 20, 11, 0.82) 0%, rgba(61, 37, 22, 0.55) 45%, rgba(35, 20, 11, 0.92) 100%)",
+                background: "var(--theme-hero-overlay)",
               }}
             />
           </div>
         ))}
       </div>
 
-      {/* Content Overlay — Strict 90% Mobile / 80% Desktop Container */}
-      <div className="relative z-10 pt-24 pb-20 sm:pt-28 sm:pb-24 w-full">
-        <div className="osieka-container relative flex items-center justify-between">
-          {/* Left Arrow aligned to 80% container edge */}
+      {/* Subtle Seasonal Ambient Effects */}
+      <SeasonalAmbientLayer theme={activeTheme} enabled={enableAmbientEffects} />
+
+      {/* Content Overlay — Spacious Vertical Rhythm Above Quick-Booking Bar */}
+      <div
+        className={`relative z-10 w-full ${
+          hasTopBanner ? "pt-36 sm:pt-40" : "pt-28 sm:pt-32"
+        } pb-28 sm:pb-36`}
+      >
+        <div className="osieka-container relative flex items-center justify-between gap-4">
+          {/* Left Arrow */}
           <button
             onClick={goToPrevious}
-            className="hidden lg:flex bg-[#F4EFE6]/15 hover:bg-[#D97736] text-[#F4EFE6] backdrop-blur-md border border-[#F4EFE6]/30 hover:border-[#D97736] rounded-full p-3.5 transition-all duration-300 group shadow-lg shrink-0"
+            className="hidden lg:flex bg-white/10 hover:bg-[var(--theme-accent)] text-white backdrop-blur-md border border-white/25 hover:border-transparent rounded-full p-3.5 transition-all duration-300 group shadow-lg shrink-0"
             aria-label="Previous slide"
           >
-            <ChevronLeft className="w-6 h-6 group-hover:-translate-x-0.5 transition-transform" />
+            <ChevronLeft className="w-5 h-5 group-hover:-translate-x-0.5 transition-transform" />
           </button>
 
-          <div className="text-center text-[#FAF7F2] max-w-3xl mx-auto px-1 sm:px-6">
-            {/* Eyebrow Tag in Lagoon Teal & Terracotta */}
-            <div className="inline-flex items-center gap-2 bg-[#23140B]/80 backdrop-blur-md border border-[#D97736]/60 text-[#F4EFE6] px-3.5 py-1.5 sm:px-5 sm:py-2 rounded-full text-[10px] sm:text-xs font-bold tracking-[0.14em] sm:tracking-[0.16em] uppercase mb-4 sm:mb-6 shadow-lg max-w-full">
-              <span className="w-2 h-2 rounded-full bg-[#D97736] animate-pulse shrink-0" />
-              <span className="truncate">{heroSlides[currentSlide].tag}</span>
+          <div className="text-center text-white max-w-3xl mx-auto px-1 sm:px-4">
+            {/* Eyebrow Tag */}
+            <div
+              className="inline-flex items-center gap-2 backdrop-blur-md px-4 py-1.5 sm:px-5 sm:py-2 rounded-full text-[10px] sm:text-xs font-bold tracking-[0.14em] uppercase mb-5 shadow-lg max-w-full border"
+              style={{
+                backgroundColor: "rgba(15, 12, 10, 0.58)",
+                borderColor: "var(--theme-accent-soft)",
+                color: "#FAF7F2",
+              }}
+            >
+              {activeTheme.id !== "default" ? (
+                <Sparkles className="w-3.5 h-3.5 shrink-0" style={{ color: "var(--theme-accent-soft)" }} />
+              ) : (
+                <span
+                  className="w-2 h-2 rounded-full animate-pulse shrink-0"
+                  style={{ backgroundColor: "var(--theme-accent)" }}
+                />
+              )}
+              <span className="truncate">{eyebrowText}</span>
             </div>
 
-            <h1 className="font-osieka-serif text-3xl sm:text-5xl md:text-6xl font-bold tracking-tight text-[#FAF7F2] mb-3 sm:mb-4 leading-[1.12] drop-shadow-md">
-              {heroSlides[currentSlide].title}
+            <h1 className="font-osieka-serif text-3xl sm:text-5xl lg:text-6xl font-bold tracking-tight text-white mb-4 leading-[1.1] drop-shadow-md">
+              {slide.title}
             </h1>
 
-            <p className="text-sm sm:text-xl font-semibold text-[#E8A574] mb-3 sm:mb-4 tracking-wide leading-snug">
-              {heroSlides[currentSlide].subtitle}
+            <p
+              className="text-sm sm:text-lg lg:text-xl font-semibold mb-3 tracking-wide leading-snug"
+              style={{ color: "var(--theme-accent-soft)" }}
+            >
+              {slide.subtitle}
             </p>
 
-            <p className="text-xs sm:text-base text-[#EAE0D0]/90 max-w-2xl mx-auto mb-6 sm:mb-8 leading-relaxed">
-              {heroSlides[currentSlide].description}
+            <p className="text-xs sm:text-base text-white/85 max-w-2xl mx-auto mb-7 sm:mb-9 leading-relaxed">
+              {slide.description}
             </p>
 
             <div className="flex flex-col sm:flex-row gap-3 sm:gap-4 justify-center items-center w-full max-w-md mx-auto sm:max-w-none">
               <Button
                 size="lg"
-                className="bg-[#D97736] hover:bg-[#C06225] text-[#FAF7F2] font-bold text-xs sm:text-base px-6 sm:px-8 py-5 sm:py-6 rounded-full shadow-xl shadow-black/30 transform hover:-translate-y-0.5 transition-all duration-200 gap-2 sm:gap-2.5 w-full sm:w-auto border border-[#E8955B]/40 active:scale-95"
+                className="text-white font-bold text-xs sm:text-sm px-7 sm:px-8 h-12 sm:h-13 rounded-full shadow-xl shadow-black/30 transform hover:-translate-y-0.5 transition-all duration-200 gap-2 w-full sm:w-auto active:scale-95 border border-white/20"
+                style={{ backgroundColor: "var(--theme-accent)" }}
                 onClick={onBookNow}
               >
-                <CalendarDays className="w-4 h-4 sm:w-5 sm:h-5 shrink-0" />
-                Reserve Your Stay
+                <CalendarDays className="w-4 h-4 shrink-0" />
+                {activeTheme.id !== "default" ? activeTheme.bannerCta : "Reserve Your Stay"}
               </Button>
               <Button
                 size="lg"
                 variant="outline"
-                className="text-[#FAF7F2] border-[#F4EFE6]/45 hover:bg-[#F4EFE6] hover:text-[#3D2516] font-semibold text-xs sm:text-base px-6 sm:px-8 py-5 sm:py-6 rounded-full bg-[#23140B]/40 backdrop-blur-md transform hover:-translate-y-0.5 transition-all duration-200 gap-2 sm:gap-2.5 w-full sm:w-auto active:scale-95"
+                className="text-white border-white/40 hover:bg-white hover:text-[#23140B] font-semibold text-xs sm:text-sm px-7 sm:px-8 h-12 sm:h-13 rounded-full bg-black/30 backdrop-blur-md transform hover:-translate-y-0.5 transition-all duration-200 gap-2 w-full sm:w-auto active:scale-95"
                 onClick={onSeeMenu}
               >
-                <Utensils className="w-4 h-4 sm:w-5 sm:h-5 text-[#D97736] shrink-0" />
+                <Utensils className="w-4 h-4 shrink-0" style={{ color: "var(--theme-accent-soft)" }} />
                 Explore Dining &amp; Lounge
               </Button>
             </div>
 
             {/* Policy Pill */}
-            <div className="mt-5 sm:mt-7 inline-flex items-center gap-2 text-[11px] sm:text-xs text-[#F4EFE6]/90 bg-[#23140B]/75 backdrop-blur-md px-3.5 py-2 sm:px-5 sm:py-2.5 rounded-full border border-[#437A6C]/60 max-w-full text-left">
-              <ShieldCheck className="w-4 h-4 text-[#68B09E] shrink-0 mt-0.5 sm:mt-0" />
+            <div className="mt-6 inline-flex items-center gap-2 text-[11px] sm:text-xs text-white/90 bg-black/45 backdrop-blur-md px-4 py-2 rounded-full border border-white/20 max-w-full text-left">
+              <ShieldCheck className="w-4 h-4 shrink-0" style={{ color: "var(--theme-accent-soft)" }} />
               <span className="leading-tight">
-                Reservations honoured &amp; kept upon payment confirmation • Instant Concierge Follow-Up
+                Reservations honoured upon payment confirmation • Direct Concierge Support
               </span>
             </div>
           </div>
 
-          {/* Right Arrow aligned to 80% container edge */}
+          {/* Right Arrow */}
           <button
             onClick={goToNext}
-            className="hidden lg:flex bg-[#F4EFE6]/15 hover:bg-[#D97736] text-[#F4EFE6] backdrop-blur-md border border-[#F4EFE6]/30 hover:border-[#D97736] rounded-full p-3.5 transition-all duration-300 group shadow-lg shrink-0"
+            className="hidden lg:flex bg-white/10 hover:bg-[var(--theme-accent)] text-white backdrop-blur-md border border-white/25 hover:border-transparent rounded-full p-3.5 transition-all duration-300 group shadow-lg shrink-0"
             aria-label="Next slide"
           >
-            <ChevronRight className="w-6 h-6 group-hover:translate-x-0.5 transition-transform" />
+            <ChevronRight className="w-5 h-5 group-hover:translate-x-0.5 transition-transform" />
           </button>
         </div>
       </div>
 
-      {/* Slide Indicators */}
-      <div className="absolute bottom-6 sm:bottom-10 left-1/2 -translate-x-1/2 z-20 flex space-x-2">
+      {/* Slide Indicators — Positioned cleanly above the Quick-Booking Card */}
+      <div className="absolute bottom-16 sm:bottom-20 left-1/2 -translate-x-1/2 z-20 flex items-center gap-2">
         {heroSlides.map((_, index) => (
           <button
             key={index}
             onClick={() => goToSlide(index)}
             className={`h-2 rounded-full transition-all duration-300 ${
-              index === currentSlide
-                ? "w-8 sm:w-10 bg-[#D97736]"
-                : "w-2 sm:w-2.5 bg-[#F4EFE6]/45 hover:bg-[#F4EFE6]/80"
+              index === currentSlide ? "w-8 sm:w-10" : "w-2 sm:w-2.5 bg-white/45 hover:bg-white/80"
             }`}
+            style={index === currentSlide ? { backgroundColor: "var(--theme-accent)" } : undefined}
             aria-label={`Go to slide ${index + 1}`}
           />
         ))}
       </div>
 
       {/* Bottom Progress Bar */}
-      <div className="absolute bottom-0 left-0 w-full h-1 bg-[#F4EFE6]/15 z-20">
+      <div className="absolute bottom-0 left-0 w-full h-1 bg-white/15 z-20">
         <div
-          className="h-full bg-gradient-to-r from-[#437A6C] via-[#D97736] to-[#E8A574] transition-all duration-500 ease-out"
+          className="h-full transition-all duration-500 ease-out"
           style={{
             width: `${((currentSlide + 1) / heroSlides.length) * 100}%`,
+            background: "linear-gradient(90deg, var(--theme-secondary) 0%, var(--theme-accent) 60%, var(--theme-accent-soft) 100%)",
           }}
         />
       </div>

@@ -26,25 +26,166 @@ import {
   ArrowRight,
   Compass,
   Sun,
+  Sparkles,
+  ChevronLeft,
+  ChevronRight,
+  Expand,
 } from "lucide-react"
 import Image from "next/image"
 import Link from "next/link"
-import { useState } from "react"
+import { useState, useEffect, useMemo, useCallback } from "react"
 import { BookingModal } from "@/components/booking-modal"
 import { NewsletterSection } from "@/components/newsletter-section"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { HeroSlider } from "@/components/hero-slider"
 import { Toaster } from "@/components/ui/toaster"
 import { toast } from "@/hooks/use-toast"
+import {
+  DEFAULT_THEME_CONFIG,
+  SiteThemeConfigData,
+  readCachedThemeConfig,
+  resolveActiveTheme,
+  writeCachedThemeConfig,
+} from "@/lib/seasonalThemes"
 
 const queryClient = new QueryClient()
 
+const GALLERY_ITEMS = [
+  { src: "/4.jpg", label: "Resort Exterior & Lodges", tag: "Architecture" },
+  { src: "/5.jpg", label: "Signature Gourmet Cuisine", tag: "Kitchen" },
+  { src: "/14.jpg", label: "Restful Room Interior", tag: "Accommodations" },
+  { src: "/12.jpg", label: "Serene Outdoor Ambience", tag: "Sanctuary" },
+  { src: "/15.jpg", label: "Lounge & Bar Experience", tag: "Nightlife" },
+  { src: "/10.jpg", label: "Lush Nature & Gardens", tag: "Grounds" },
+]
+
+function getTodayIso(): string {
+  const now = new Date()
+  const y = now.getFullYear()
+  const m = String(now.getMonth() + 1).padStart(2, "0")
+  const d = String(now.getDate()).padStart(2, "0")
+  return `${y}-${m}-${d}`
+}
+
+function getNextDayIso(fromIso: string, addDays = 1): string {
+  const base = fromIso ? new Date(`${fromIso}T00:00:00`) : new Date()
+  if (Number.isNaN(base.getTime())) {
+    const fallback = new Date()
+    fallback.setDate(fallback.getDate() + addDays)
+    return fallback.toISOString().split("T")[0]
+  }
+  base.setDate(base.getDate() + addDays)
+  const y = base.getFullYear()
+  const m = String(base.getMonth() + 1).padStart(2, "0")
+  const d = String(base.getDate()).padStart(2, "0")
+  return `${y}-${m}-${d}`
+}
+
 function OsiekaResortContent() {
+  const todayIso = useMemo(() => getTodayIso(), [])
   const [isBookingModalOpen, setIsBookingModalOpen] = useState(false)
   const [selectedRoomType, setSelectedRoomType] = useState<string>("standard")
   const [quickCheckIn, setQuickCheckIn] = useState<string>("")
   const [quickCheckOut, setQuickCheckOut] = useState<string>("")
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
+  const [isScrolled, setIsScrolled] = useState(false)
+  const [bannerDismissed, setBannerDismissed] = useState(false)
+
+  // Gallery Lightbox State
+  const [lightboxIndex, setLightboxIndex] = useState<number | null>(null)
+
+  // Seasonal Theme State
+  const [themeConfig, setThemeConfig] = useState<SiteThemeConfigData>(DEFAULT_THEME_CONFIG)
+
+  useEffect(() => {
+    const cached = readCachedThemeConfig()
+    setThemeConfig(cached)
+
+    fetch("/api/theme", { cache: "no-store" })
+      .then((res) => res.json())
+      .then((data) => {
+        if (data.success && data.config) {
+          setThemeConfig(data.config)
+          writeCachedThemeConfig(data.config)
+        }
+      })
+      .catch(() => {})
+
+    const handleThemeUpdate = (e: Event) => {
+      const custom = e as CustomEvent<SiteThemeConfigData>
+      if (custom.detail) {
+        setThemeConfig(custom.detail)
+      } else {
+        setThemeConfig(readCachedThemeConfig())
+      }
+    }
+    window.addEventListener("hosos_theme_updated", handleThemeUpdate)
+    window.addEventListener("storage", handleThemeUpdate)
+    return () => {
+      window.removeEventListener("hosos_theme_updated", handleThemeUpdate)
+      window.removeEventListener("storage", handleThemeUpdate)
+    }
+  }, [])
+
+  const { theme: activeTheme } = useMemo(() => resolveActiveTheme(themeConfig), [themeConfig])
+
+  // Sync theme CSS variables onto document root so portals (BookingModal, Toaster) inherit active theme
+  useEffect(() => {
+    if (typeof document === "undefined") return
+    const root = document.documentElement
+    Object.entries(activeTheme.cssVars).forEach(([key, val]) => {
+      root.style.setProperty(key, val)
+    })
+  }, [activeTheme])
+
+  // Scroll listener for navbar elevation
+  useEffect(() => {
+    const onScroll = () => setIsScrolled(window.scrollY > 24)
+    onScroll()
+    window.addEventListener("scroll", onScroll, { passive: true })
+    return () => window.removeEventListener("scroll", onScroll)
+  }, [])
+
+  // Keyboard support for Gallery Lightbox
+  useEffect(() => {
+    if (lightboxIndex === null) return
+    const handleKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setLightboxIndex(null)
+      if (e.key === "ArrowRight") setLightboxIndex((prev) => (prev === null ? null : (prev + 1) % GALLERY_ITEMS.length))
+      if (e.key === "ArrowLeft")
+        setLightboxIndex((prev) => (prev === null ? null : (prev - 1 + GALLERY_ITEMS.length) % GALLERY_ITEMS.length))
+    }
+    window.addEventListener("keydown", handleKey)
+    return () => window.removeEventListener("keydown", handleKey)
+  }, [lightboxIndex])
+
+  const showSeasonalBanner =
+    activeTheme.id !== "default" && themeConfig.enableSeasonalBanner && !bannerDismissed
+
+  // Quick booking date validation
+  const handleQuickCheckInChange = (val: string) => {
+    setQuickCheckIn(val)
+    if (val && quickCheckOut && new Date(quickCheckOut) <= new Date(val)) {
+      setQuickCheckOut(getNextDayIso(val, 1))
+    }
+  }
+
+  const handleQuickCheckOutChange = (val: string) => {
+    if (quickCheckIn && val && new Date(val) <= new Date(quickCheckIn)) {
+      setQuickCheckOut(getNextDayIso(quickCheckIn, 1))
+      return
+    }
+    setQuickCheckOut(val)
+  }
+
+  const quickNights = useMemo(() => {
+    if (!quickCheckIn || !quickCheckOut) return null
+    const diff = Math.round(
+      (new Date(`${quickCheckOut}T00:00:00`).getTime() - new Date(`${quickCheckIn}T00:00:00`).getTime()) /
+        (1000 * 60 * 60 * 24)
+    )
+    return diff > 0 ? diff : null
+  }, [quickCheckIn, quickCheckOut])
 
   // Contact Form State (Connected to CRM Message Board & Email List)
   const [contactFirstName, setContactFirstName] = useState("")
@@ -73,12 +214,12 @@ function OsiekaResortContent() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           type: "MESSAGE",
-          firstName: contactFirstName,
-          lastName: contactLastName,
-          email: contactEmail,
-          phone: contactPhone,
+          firstName: contactFirstName.trim(),
+          lastName: contactLastName.trim(),
+          email: contactEmail.trim(),
+          phone: contactPhone.trim(),
           subject: contactSubject,
-          message: contactMessage,
+          message: contactMessage.trim(),
           source: "CONTACT_FORM",
         }),
       })
@@ -93,6 +234,7 @@ function OsiekaResortContent() {
         setContactLastName("")
         setContactEmail("")
         setContactPhone("")
+        setContactSubject("Room & Suite Inquiry")
         setContactMessage("")
       } else {
         toast({
@@ -112,10 +254,10 @@ function OsiekaResortContent() {
     }
   }
 
-  const handleOpenBooking = (roomType: string = "standard") => {
+  const handleOpenBooking = useCallback((roomType: string = "standard") => {
     setSelectedRoomType(roomType)
     setIsBookingModalOpen(true)
-  }
+  }, [])
 
   const scrollToSection = (id: string) => {
     setMobileMenuOpen(false)
@@ -126,188 +268,352 @@ function OsiekaResortContent() {
   }
 
   return (
-    <div className="min-h-screen bg-[#F4EFE6] text-[#3D2516] selection:bg-[#D97736] selection:text-[#FAF7F2] overflow-x-hidden">
-      {/* Seamless Parchment Navigation Bar — Strict 90% Mobile / 80% Desktop Width */}
-      <nav className="fixed top-0 w-full bg-[#F4EFE6]/95 backdrop-blur-md z-50 border-b border-[#3D2516]/12 shadow-sm">
-        <div className="osieka-container py-2 sm:py-2.5">
-          <div className="flex items-center justify-between gap-3">
-            {/* Authentic Osieka Resort Logo Lockup */}
-            <Link href="#home" className="flex items-center gap-2.5 sm:gap-3 group shrink-0">
-              <div className="relative w-10 h-10 sm:w-14 sm:h-14 rounded-full overflow-hidden bg-[#F4EFE6] flex items-center justify-center shrink-0 transition-transform duration-300 group-hover:scale-105 border border-[#D97736]/20">
-                <Image
-                  src="/osieka-logo.jpg"
-                  alt="Osieka Resort Logo"
-                  width={60}
-                  height={60}
-                  className="w-full h-full object-contain"
-                  priority
-                />
+    <div
+      className="min-h-screen overflow-x-hidden transition-colors duration-500"
+      style={{
+        ...(activeTheme.cssVars as React.CSSProperties),
+        backgroundColor: "var(--theme-bg)",
+        color: "var(--theme-ink)",
+      }}
+    >
+      {/* Fixed Header Stack: Optional Seasonal Ribbon + Glass Navigation Bar */}
+      <header className="fixed top-0 inset-x-0 z-50">
+        {showSeasonalBanner && (
+          <div
+            className="text-xs px-3 py-2 border-b border-white/15"
+            style={{
+              background: "var(--theme-banner-bg)",
+              color: "var(--theme-banner-text)",
+            }}
+          >
+            <div className="osieka-container flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2 min-w-0">
+                <Sparkles className="w-3.5 h-3.5 shrink-0" style={{ color: "var(--theme-banner-accent)" }} />
+                <p className="truncate font-medium text-[11px] sm:text-xs">
+                  <strong style={{ color: "var(--theme-banner-accent)" }}>{activeTheme.bannerTitle}</strong>
+                  <span className="hidden md:inline text-white/85"> — {activeTheme.bannerSubtitle}</span>
+                </p>
               </div>
-              <div className="flex flex-col whitespace-nowrap">
-                <span className="font-osieka-serif text-lg sm:text-2xl font-bold tracking-wider text-[#3D2516] leading-none">
-                  OSIEKA
-                </span>
-                <span className="text-[9px] sm:text-[10px] font-bold uppercase tracking-[0.22em] text-[#437A6C] mt-0.5 sm:mt-1">
-                  RESORT • OGORI
-                </span>
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => handleOpenBooking("vip")}
+                  className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider px-3 py-1 rounded-full transition hover:opacity-90"
+                  style={{
+                    backgroundColor: "var(--theme-banner-accent)",
+                    color: "#1B120C",
+                  }}
+                >
+                  {activeTheme.bannerCta}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setBannerDismissed(true)}
+                  aria-label="Dismiss seasonal banner"
+                  className="p-1 rounded-full hover:bg-white/15 text-white/75 hover:text-white transition"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
               </div>
-            </Link>
-
-            {/* Navigation Links — Single-line non-wrapping */}
-            <div className="hidden lg:flex items-center gap-5 xl:gap-7 text-xs xl:text-sm font-semibold text-[#3D2516]/90 whitespace-nowrap">
-              <Link href="#rooms" className="hover:text-[#D97736] transition-colors">
-                Rooms
-              </Link>
-              <Link href="#restaurant" className="hover:text-[#D97736] transition-colors">
-                Restaurant
-              </Link>
-              <Link href="#drinks" className="hover:text-[#D97736] transition-colors">
-                Bar
-              </Link>
-              <Link href="#gallery" className="hover:text-[#D97736] transition-colors">
-                Gallery
-              </Link>
-              <Link href="#contact" className="hover:text-[#D97736] transition-colors">
-                Contact
-              </Link>
-            </div>
-
-            {/* Right CTA & Concierge Line */}
-            <div className="hidden sm:flex items-center gap-2.5 shrink-0">
-              <a
-                href="tel:08074538555"
-                className="hidden xl:inline-flex items-center gap-2 text-xs font-bold text-[#3D2516] bg-[#FAF7F2] border border-[#3D2516]/20 px-4 py-2.5 rounded-full hover:border-[#437A6C] hover:text-[#437A6C] transition whitespace-nowrap"
-              >
-                <Phone className="w-3.5 h-3.5 text-[#D97736] shrink-0" />
-                <span>0807 453 8555</span>
-              </a>
-              <Button
-                className="bg-[#D97736] hover:bg-[#C06225] text-[#FAF7F2] font-bold px-5 py-2.5 rounded-full shadow-md shadow-[#3D2516]/15 transition-all hover:-translate-y-0.5 whitespace-nowrap text-xs sm:text-sm active:scale-95"
-                onClick={() => handleOpenBooking("standard")}
-              >
-                Reserve Your Stay
-              </Button>
-            </div>
-
-            {/* Mobile Actions: Call + Hamburger */}
-            <div className="flex items-center gap-1.5 lg:hidden">
-              <a
-                href="tel:08074538555"
-                className="sm:hidden p-2 rounded-xl text-[#3D2516] bg-[#FAF7F2] border border-[#3D2516]/15 hover:bg-[#E6DEC8]/60"
-                aria-label="Call Reservations"
-              >
-                <Phone className="w-4 h-4 text-[#D97736]" />
-              </a>
-              <button
-                onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-                className="p-2 rounded-xl text-[#3D2516] hover:bg-[#E6DEC8]/60 transition-colors"
-                aria-label="Toggle Menu"
-              >
-                {mobileMenuOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
-              </button>
             </div>
           </div>
+        )}
 
-          {/* Sleek Mobile Navigation Drawer */}
-          {mobileMenuOpen && (
-            <div className="lg:hidden pt-3 pb-4 border-t border-[#3D2516]/10 mt-2.5 space-y-1.5 bg-[#F4EFE6]/98 rounded-2xl p-3 shadow-lg">
-              {[
-                { label: "Home", id: "home" },
-                { label: "Rooms & Suites", id: "rooms" },
-                { label: "Restaurant & Cuisine", id: "restaurant" },
-                { label: "Bar & Bonfire Lounge", id: "drinks" },
-                { label: "Visual Gallery", id: "gallery" },
-                { label: "Contact & Concierge", id: "contact" },
-              ].map((item) => (
-                <button
-                  key={item.id}
-                  onClick={() => scrollToSection(item.id)}
-                  className="block w-full text-left px-4 py-2.5 rounded-xl text-sm font-semibold text-[#3D2516] hover:bg-[#FAF7F2] hover:text-[#D97736] transition-all"
-                >
-                  {item.label}
-                </button>
-              ))}
-              <div className="pt-2 flex flex-col gap-2">
-                <Button
-                  className="w-full bg-[#D97736] hover:bg-[#C06225] text-[#FAF7F2] font-bold rounded-xl py-5 text-sm shadow-md active:scale-98"
-                  onClick={() => {
-                    setMobileMenuOpen(false)
-                    handleOpenBooking("standard")
+        <nav
+          className={`w-full backdrop-blur-md border-b transition-all duration-300 ${
+            isScrolled ? "shadow-md py-2" : "shadow-sm py-2.5 sm:py-3"
+          }`}
+          style={{
+            backgroundColor: "color-mix(in srgb, var(--theme-bg) 94%, transparent)",
+            borderColor: "var(--theme-border)",
+          }}
+        >
+          <div className="osieka-container">
+            <div className="flex items-center justify-between gap-4">
+              {/* Authentic Osieka Resort Logo Lockup */}
+              <Link href="#home" className="flex items-center gap-2.5 sm:gap-3 group shrink-0">
+                <div
+                  className="relative w-10 h-10 sm:w-12 sm:h-12 rounded-full overflow-hidden flex items-center justify-center shrink-0 transition-transform duration-300 group-hover:scale-105 border"
+                  style={{
+                    backgroundColor: "var(--theme-bg)",
+                    borderColor: "var(--theme-accent)",
                   }}
+                >
+                  <Image
+                    src="/osieka-logo.jpg"
+                    alt="Osieka Resort Logo"
+                    width={52}
+                    height={52}
+                    className="w-full h-full object-contain"
+                    priority
+                  />
+                </div>
+                <div className="flex flex-col whitespace-nowrap">
+                  <div className="flex items-center gap-2">
+                    <span
+                      className="font-osieka-serif text-lg sm:text-xl font-bold tracking-wider leading-none"
+                      style={{ color: "var(--theme-ink-deep)" }}
+                    >
+                      OSIEKA
+                    </span>
+                    {activeTheme.id !== "default" && (
+                      <span
+                        className="hidden sm:inline-flex items-center gap-1 text-[9px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded-full text-white"
+                        style={{ backgroundColor: "var(--theme-accent)" }}
+                      >
+                        {activeTheme.shortName}
+                      </span>
+                    )}
+                  </div>
+                  <span
+                    className="text-[9px] sm:text-[10px] font-bold uppercase tracking-[0.22em] mt-1"
+                    style={{ color: "var(--theme-secondary)" }}
+                  >
+                    RESORT • OGORI
+                  </span>
+                </div>
+              </Link>
+
+              {/* Navigation Links */}
+              <div
+                className="hidden lg:flex items-center gap-6 xl:gap-8 text-xs xl:text-sm font-semibold whitespace-nowrap"
+                style={{ color: "var(--theme-ink)" }}
+              >
+                {[
+                  { label: "Sanctuary", href: "#about" },
+                  { label: "Rooms & Suites", href: "#rooms" },
+                  { label: "Restaurant", href: "#restaurant" },
+                  { label: "Bar & Lounge", href: "#drinks" },
+                  { label: "Gallery", href: "#gallery" },
+                  { label: "Contact", href: "#contact" },
+                ].map((navItem) => (
+                  <Link
+                    key={navItem.href}
+                    href={navItem.href}
+                    className="hover:opacity-75 transition-opacity relative py-1"
+                  >
+                    {navItem.label}
+                  </Link>
+                ))}
+              </div>
+
+              {/* Right CTA & Concierge Line */}
+              <div className="hidden sm:flex items-center gap-2.5 shrink-0">
+                <a
+                  href="tel:08074538555"
+                  className="hidden xl:inline-flex items-center gap-2 text-xs font-bold px-4 py-2.5 rounded-full transition whitespace-nowrap border"
+                  style={{
+                    color: "var(--theme-ink)",
+                    backgroundColor: "var(--theme-surface)",
+                    borderColor: "var(--theme-border)",
+                  }}
+                >
+                  <Phone className="w-3.5 h-3.5 shrink-0" style={{ color: "var(--theme-accent)" }} />
+                  <span>0807 453 8555</span>
+                </a>
+                <Button
+                  className="text-white font-bold px-5 h-10 rounded-full shadow-md transition-all hover:-translate-y-0.5 hover:opacity-95 whitespace-nowrap text-xs sm:text-sm active:scale-95"
+                  style={{ backgroundColor: "var(--theme-accent)" }}
+                  onClick={() => handleOpenBooking("standard")}
                 >
                   Reserve Your Stay
                 </Button>
+              </div>
+
+              {/* Mobile Actions */}
+              <div className="flex items-center gap-1.5 lg:hidden">
                 <a
                   href="tel:08074538555"
-                  className="w-full inline-flex items-center justify-center gap-2 text-xs font-bold text-[#3D2516] bg-[#FAF7F2] border border-[#3D2516]/20 py-3 rounded-xl hover:border-[#437A6C]"
+                  className="sm:hidden p-2 rounded-xl border"
+                  style={{
+                    color: "var(--theme-ink)",
+                    backgroundColor: "var(--theme-surface)",
+                    borderColor: "var(--theme-border)",
+                  }}
+                  aria-label="Call Reservations"
                 >
-                  <Phone className="w-3.5 h-3.5 text-[#D97736]" />
-                  <span>Call Concierge: 0807 453 8555</span>
+                  <Phone className="w-4 h-4" style={{ color: "var(--theme-accent)" }} />
                 </a>
+                <button
+                  onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+                  className="p-2 rounded-xl transition-colors"
+                  style={{ color: "var(--theme-ink)" }}
+                  aria-label="Toggle Menu"
+                >
+                  {mobileMenuOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
+                </button>
               </div>
             </div>
-          )}
-        </div>
-      </nav>
+
+            {/* Mobile Drawer */}
+            {mobileMenuOpen && (
+              <div
+                className="lg:hidden pt-3 pb-4 border-t mt-2.5 space-y-1.5 rounded-2xl p-3 shadow-xl"
+                style={{
+                  backgroundColor: "var(--theme-surface)",
+                  borderColor: "var(--theme-border)",
+                }}
+              >
+                {[
+                  { label: "Home", id: "home" },
+                  { label: "The Sanctuary", id: "about" },
+                  { label: "Rooms & Suites", id: "rooms" },
+                  { label: "Restaurant & Cuisine", id: "restaurant" },
+                  { label: "Bar & Bonfire Lounge", id: "drinks" },
+                  { label: "Visual Gallery", id: "gallery" },
+                  { label: "Contact & Concierge", id: "contact" },
+                ].map((item) => (
+                  <button
+                    key={item.id}
+                    onClick={() => scrollToSection(item.id)}
+                    className="block w-full text-left px-4 py-2.5 rounded-xl text-sm font-semibold hover:opacity-80 transition-all"
+                    style={{ color: "var(--theme-ink)" }}
+                  >
+                    {item.label}
+                  </button>
+                ))}
+                <div className="pt-2 flex flex-col gap-2">
+                  <Button
+                    className="w-full text-white font-bold rounded-xl h-11 text-sm shadow-md"
+                    style={{ backgroundColor: "var(--theme-accent)" }}
+                    onClick={() => {
+                      setMobileMenuOpen(false)
+                      handleOpenBooking("standard")
+                    }}
+                  >
+                    Reserve Your Stay
+                  </Button>
+                  <a
+                    href="tel:08074538555"
+                    className="w-full inline-flex items-center justify-center gap-2 text-xs font-bold py-3 rounded-xl border"
+                    style={{
+                      color: "var(--theme-ink)",
+                      backgroundColor: "var(--theme-bg)",
+                      borderColor: "var(--theme-border)",
+                    }}
+                  >
+                    <Phone className="w-3.5 h-3.5" style={{ color: "var(--theme-accent)" }} />
+                    <span>Call Concierge: 0807 453 8555</span>
+                  </a>
+                </div>
+              </div>
+            )}
+          </div>
+        </nav>
+      </header>
 
       {/* Full-Bleed Hero Slider */}
       <HeroSlider
         onBookNow={() => handleOpenBooking("standard")}
         onSeeMenu={() => scrollToSection("restaurant")}
+        activeTheme={activeTheme}
+        enableAmbientEffects={themeConfig.enableAmbientEffects}
+        hasTopBanner={showSeasonalBanner}
       />
 
-      {/* Seamless Interactive Quick-Reservation & Policy Bar — Strict 90% / 80% Width */}
-      <div className="relative z-30 -mt-10 sm:-mt-16 osieka-container">
-        <div className="bg-[#FAF7F2] rounded-3xl shadow-2xl border border-[#3D2516]/15 p-5 sm:p-8">
-          <div className="grid lg:grid-cols-12 gap-5 sm:gap-6 items-end">
-            <div className="lg:col-span-4 space-y-2">
-              <div className="inline-flex items-center gap-2 text-[10px] sm:text-[11px] font-bold uppercase tracking-[0.18em] text-[#437A6C] bg-[#437A6C]/12 px-3 py-1 rounded-full">
-                <ShieldCheck className="w-3.5 h-3.5 text-[#437A6C]" />
+      {/* Floating Quick-Reservation Bar */}
+      <div className="relative z-30 -mt-12 sm:-mt-16 osieka-container">
+        <div
+          className="rounded-3xl shadow-2xl border p-5 sm:p-7 lg:p-8"
+          style={{
+            backgroundColor: "var(--theme-surface)",
+            borderColor: "var(--theme-border)",
+          }}
+        >
+          <div className="grid lg:grid-cols-12 gap-5 lg:gap-6 items-end">
+            <div className="lg:col-span-4 space-y-1.5">
+              <div
+                className="inline-flex items-center gap-1.5 text-[10px] sm:text-[11px] font-bold uppercase tracking-[0.16em] px-3 py-1 rounded-full"
+                style={{
+                  color: "var(--theme-secondary)",
+                  backgroundColor: "var(--theme-bg)",
+                }}
+              >
+                <ShieldCheck className="w-3.5 h-3.5" />
                 Direct Resort Booking
               </div>
-              <h2 className="font-osieka-serif text-xl sm:text-3xl font-bold text-[#23140B] leading-tight">
+              <h2
+                className="font-osieka-serif text-xl sm:text-2xl lg:text-[26px] font-bold leading-tight"
+                style={{ color: "var(--theme-ink-deep)" }}
+              >
                 Plan Your Escape to Osieka
               </h2>
-              <p className="text-xs sm:text-sm text-[#6B4C35] leading-relaxed">
-                <strong className="text-[#3D2516]">Reservation Policy:</strong> Rooms are officially honoured and kept
-                upon payment confirmation. Our concierge holds your WhatsApp &amp; phone for instant follow-up.
+              <p className="text-xs leading-relaxed" style={{ color: "var(--theme-muted)" }}>
+                Rooms are honoured upon payment confirmation with instant WhatsApp &amp; phone concierge follow-up.
               </p>
             </div>
 
             {/* Interactive Date & Suite Selector */}
-            <div className="lg:col-span-8 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 bg-[#F4EFE6] p-3.5 sm:p-4 rounded-2xl border border-[#E6DEC8]">
+            <div
+              className="lg:col-span-8 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 p-3.5 sm:p-4 rounded-2xl border"
+              style={{
+                backgroundColor: "var(--theme-bg)",
+                borderColor: "var(--theme-border)",
+              }}
+            >
               <div>
-                <label className="block text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-[#6B4C35] mb-1">
+                <label
+                  className="block text-[10px] font-bold uppercase tracking-wider mb-1"
+                  style={{ color: "var(--theme-muted)" }}
+                >
                   Check-In Date
                 </label>
                 <input
                   type="date"
+                  min={todayIso}
                   value={quickCheckIn}
-                  onChange={(e) => setQuickCheckIn(e.target.value)}
-                  className="w-full h-11 px-3 rounded-xl bg-[#FAF7F2] border border-[#3D2516]/20 text-xs font-semibold text-[#23140B] focus:outline-none focus:border-[#D97736]"
+                  onChange={(e) => handleQuickCheckInChange(e.target.value)}
+                  className="w-full h-11 px-3 rounded-xl border text-xs font-semibold focus:outline-none"
+                  style={{
+                    backgroundColor: "var(--theme-surface)",
+                    borderColor: "var(--theme-border)",
+                    color: "var(--theme-ink-deep)",
+                  }}
                 />
               </div>
 
               <div>
-                <label className="block text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-[#6B4C35] mb-1">
-                  Check-Out Date
+                <label
+                  className="flex items-center justify-between text-[10px] font-bold uppercase tracking-wider mb-1"
+                  style={{ color: "var(--theme-muted)" }}
+                >
+                  <span>Check-Out</span>
+                  {quickNights && (
+                    <span style={{ color: "var(--theme-accent)" }}>
+                      {quickNights} {quickNights === 1 ? "Night" : "Nights"}
+                    </span>
+                  )}
                 </label>
                 <input
                   type="date"
+                  min={quickCheckIn ? getNextDayIso(quickCheckIn, 1) : getNextDayIso(todayIso, 1)}
                   value={quickCheckOut}
-                  onChange={(e) => setQuickCheckOut(e.target.value)}
-                  className="w-full h-11 px-3 rounded-xl bg-[#FAF7F2] border border-[#3D2516]/20 text-xs font-semibold text-[#23140B] focus:outline-none focus:border-[#D97736]"
+                  onChange={(e) => handleQuickCheckOutChange(e.target.value)}
+                  className="w-full h-11 px-3 rounded-xl border text-xs font-semibold focus:outline-none"
+                  style={{
+                    backgroundColor: "var(--theme-surface)",
+                    borderColor: "var(--theme-border)",
+                    color: "var(--theme-ink-deep)",
+                  }}
                 />
               </div>
 
               <div>
-                <label className="block text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-[#6B4C35] mb-1">
+                <label
+                  className="block text-[10px] font-bold uppercase tracking-wider mb-1"
+                  style={{ color: "var(--theme-muted)" }}
+                >
                   Preferred Suite
                 </label>
                 <select
                   value={selectedRoomType}
                   onChange={(e) => setSelectedRoomType(e.target.value)}
-                  className="w-full h-11 px-3 rounded-xl bg-[#FAF7F2] border border-[#3D2516]/20 text-xs font-semibold text-[#23140B] focus:outline-none focus:border-[#D97736]"
+                  className="w-full h-11 px-3 rounded-xl border text-xs font-semibold focus:outline-none"
+                  style={{
+                    backgroundColor: "var(--theme-surface)",
+                    borderColor: "var(--theme-border)",
+                    color: "var(--theme-ink-deep)",
+                  }}
                 >
                   <option value="standard">Standard Room (₦10,000)</option>
                   <option value="vip">Executive VIP Suite (₦15,000)</option>
@@ -317,7 +623,8 @@ function OsiekaResortContent() {
               <div className="flex items-end">
                 <Button
                   onClick={() => setIsBookingModalOpen(true)}
-                  className="w-full h-11 bg-[#D97736] hover:bg-[#C06225] text-[#FAF7F2] font-bold text-xs uppercase tracking-wider rounded-xl shadow-md gap-1.5 active:scale-95"
+                  className="w-full h-11 text-white font-bold text-xs uppercase tracking-wider rounded-xl shadow-md gap-1.5 active:scale-95 hover:opacity-95"
+                  style={{ backgroundColor: "var(--theme-accent)" }}
                 >
                   <CalendarDays className="w-4 h-4" />
                   Book Now
@@ -325,34 +632,74 @@ function OsiekaResortContent() {
               </div>
             </div>
           </div>
+
+          {/* Hospitality Credentials Strip */}
+          <div
+            className="grid grid-cols-2 lg:grid-cols-4 gap-3 mt-5 pt-5 border-t text-xs"
+            style={{ borderColor: "var(--theme-border)" }}
+          >
+            {[
+              { icon: Sun, title: "100% Off-Grid Solar", sub: "Silent 24/7 Clean Microgrid" },
+              { icon: Wind, title: "Solar Inverter AC", sub: "In Every Lodge & VIP Suite" },
+              { icon: Star, title: "5.0★ Guest Rated", sub: "Verified Google Reviews" },
+              { icon: MapPin, title: "Ayeromi, Ogori", sub: "Serene Hills of Kogi State" },
+            ].map((item) => (
+              <div key={item.title} className="flex items-center gap-2.5">
+                <div
+                  className="w-8 h-8 rounded-xl flex items-center justify-center shrink-0"
+                  style={{ backgroundColor: "var(--theme-bg)", color: "var(--theme-accent)" }}
+                >
+                  <item.icon className="w-4 h-4" />
+                </div>
+                <div className="min-w-0">
+                  <div className="font-bold truncate" style={{ color: "var(--theme-ink-deep)" }}>
+                    {item.title}
+                  </div>
+                  <div className="text-[11px] truncate" style={{ color: "var(--theme-muted)" }}>
+                    {item.sub}
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
         </div>
       </div>
 
-      {/* About / Sanctuary Section — Strict 90% / 80% Width */}
-      <section id="about" className="py-16 sm:py-24 lg:py-28 bg-[#F4EFE6]">
+      {/* About / Sanctuary Section */}
+      <section id="about" className="py-16 sm:py-20 lg:py-24">
         <div className="osieka-container">
-          <div className="grid lg:grid-cols-12 gap-8 lg:gap-12 items-center">
-            <div className="lg:col-span-6 space-y-5 sm:space-y-6">
-              <div className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-[0.2em] text-[#437A6C] bg-[#FAF7F2] border border-[#437A6C]/30 px-4 py-1.5 rounded-full">
-                <Compass className="w-3.5 h-3.5 text-[#D97736]" />
+          <div className="grid lg:grid-cols-12 gap-10 lg:gap-12 items-center">
+            <div className="lg:col-span-6 space-y-5">
+              <div
+                className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-[0.2em] border px-4 py-1.5 rounded-full"
+                style={{
+                  color: "var(--theme-secondary)",
+                  backgroundColor: "var(--theme-surface)",
+                  borderColor: "var(--theme-border)",
+                }}
+              >
+                <Compass className="w-3.5 h-3.5" style={{ color: "var(--theme-accent)" }} />
                 The Osieka Sanctuary
               </div>
-              <h2 className="font-osieka-serif text-2xl sm:text-4xl lg:text-5xl font-bold text-[#23140B] leading-[1.18]">
+              <h2
+                className="font-osieka-serif text-2xl sm:text-4xl lg:text-[42px] font-bold leading-[1.15]"
+                style={{ color: "var(--theme-ink-deep)" }}
+              >
                 A 100% Solar-Powered Off-Grid Paradise in Kogi State
               </h2>
-              <p className="text-sm sm:text-base lg:text-lg text-[#5C402B] leading-relaxed">
+              <p className="text-sm sm:text-base leading-relaxed" style={{ color: "var(--theme-ink)" }}>
                 Nestled in the peaceful heart of Ayeromi, Ogori, <strong>Osieka Resort</strong> is a completely
                 off-grid eco-luxury retreat where lush hills, warm golden sunsets, and genuine Nigerian hospitality come
-                together. Whether you are visiting for a romantic getaway, an executive retreat, or a restorative
-                weekend, every corner is crafted for calm.
+                together. Whether visiting for a romantic getaway, cultural festival homecoming, executive retreat, or
+                restorative weekend, every detail is crafted for calm.
               </p>
-              <p className="text-xs sm:text-base text-[#6B4C35] leading-relaxed">
+              <p className="text-xs sm:text-sm leading-relaxed" style={{ color: "var(--theme-muted)" }}>
                 Powered <strong>100% off-grid by our dedicated solar PV and battery inverter microgrid</strong>, our
                 air-conditioned lodges, open-air lounge, and kitchen deliver silent, uninterrupted comfort day and
                 night.
               </p>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4 pt-1 sm:pt-2">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
                 {[
                   {
                     title: "Serene Natural Landscape",
@@ -373,14 +720,25 @@ function OsiekaResortContent() {
                 ].map((feature) => (
                   <div
                     key={feature.title}
-                    className="flex items-start space-x-3 bg-[#FAF7F2] p-3.5 sm:p-4 rounded-2xl border border-[#3D2516]/10 shadow-sm"
+                    className="flex items-start gap-3 p-3.5 rounded-2xl border shadow-sm"
+                    style={{
+                      backgroundColor: "var(--theme-surface)",
+                      borderColor: "var(--theme-border)",
+                    }}
                   >
-                    <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-[#437A6C]/15 flex items-center justify-center shrink-0 mt-0.5">
-                      <CheckCircle2 className="w-4 h-4 text-[#437A6C]" />
+                    <div
+                      className="w-7 h-7 rounded-full flex items-center justify-center shrink-0 mt-0.5"
+                      style={{ backgroundColor: "var(--theme-bg)", color: "var(--theme-secondary)" }}
+                    >
+                      <CheckCircle2 className="w-4 h-4" />
                     </div>
                     <div>
-                      <div className="text-xs sm:text-sm font-bold text-[#23140B]">{feature.title}</div>
-                      <div className="text-[11px] sm:text-xs text-[#6B4C35] mt-0.5">{feature.desc}</div>
+                      <div className="text-xs sm:text-sm font-bold" style={{ color: "var(--theme-ink-deep)" }}>
+                        {feature.title}
+                      </div>
+                      <div className="text-[11px] mt-0.5 leading-snug" style={{ color: "var(--theme-muted)" }}>
+                        {feature.desc}
+                      </div>
                     </div>
                   </div>
                 ))}
@@ -388,30 +746,39 @@ function OsiekaResortContent() {
             </div>
 
             <div className="lg:col-span-6 relative">
-              <div className="relative h-[320px] sm:h-[460px] lg:h-[540px] w-full rounded-3xl overflow-hidden shadow-2xl border-4 sm:border-8 border-[#FAF7F2]">
+              <div
+                className="relative h-[320px] sm:h-[440px] lg:h-[500px] w-full rounded-3xl overflow-hidden shadow-2xl border-4 sm:border-8"
+                style={{ borderColor: "var(--theme-surface)" }}
+              >
                 <Image src="/8.jpg" alt="Osieka Resort Grounds" fill className="object-cover" />
-                <div className="absolute inset-0 bg-gradient-to-t from-[#23140B]/50 via-transparent to-transparent" />
+                <div className="absolute inset-0 bg-gradient-to-t from-black/55 via-transparent to-transparent" />
               </div>
 
               {/* Brand Crest Card */}
-              <div className="mt-4 sm:mt-0 sm:absolute sm:-bottom-6 sm:left-6 bg-[#23140B] text-[#FAF7F2] p-4 sm:p-5 rounded-2xl shadow-2xl flex items-center gap-3.5 sm:gap-4 border border-[#D97736]/40 max-w-sm">
-                <div className="w-12 h-12 sm:w-16 sm:h-16 rounded-full overflow-hidden bg-[#F4EFE6] p-1 shrink-0">
+              <div
+                className="mt-4 sm:mt-0 sm:absolute sm:-bottom-5 sm:left-6 text-white p-4 rounded-2xl shadow-2xl flex items-center gap-3.5 border border-white/15 max-w-sm"
+                style={{ background: "var(--theme-dark-gradient)" }}
+              >
+                <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-full overflow-hidden bg-white p-1 shrink-0">
                   <Image
                     src="/osieka-logo.jpg"
                     alt="Osieka Crest"
-                    width={64}
-                    height={64}
+                    width={56}
+                    height={56}
                     className="w-full h-full object-contain rounded-full"
                   />
                 </div>
                 <div className="text-xs leading-snug">
-                  <div className="text-[#D97736] font-extrabold uppercase tracking-wider text-[10px] sm:text-[11px]">
+                  <div
+                    className="font-extrabold uppercase tracking-wider text-[10px]"
+                    style={{ color: "var(--theme-accent-soft)" }}
+                  >
                     100% Off-Grid Solar Microgrid
                   </div>
-                  <div className="font-osieka-serif text-sm sm:text-base font-bold text-[#FAF7F2] mt-0.5">
+                  <div className="font-osieka-serif text-sm sm:text-base font-bold text-white mt-0.5">
                     24/7 Clean Solar Power &amp; Security
                   </div>
-                  <div className="text-[#F4EFE6]/70 text-[10px] sm:text-[11px] mt-0.5">Ayeromi, Ogori • Kogi State</div>
+                  <div className="text-white/75 text-[10px] mt-0.5">Ayeromi, Ogori • Kogi State</div>
                 </div>
               </div>
             </div>
@@ -419,63 +786,99 @@ function OsiekaResortContent() {
         </div>
       </section>
 
-      {/* Rooms & Suites Section — Strict 90% / 80% Width */}
-      <section id="rooms" className="py-16 sm:py-24 lg:py-28 bg-[#FAF7F2] border-y border-[#3D2516]/10">
+      {/* Rooms & Suites Section */}
+      <section
+        id="rooms"
+        className="py-16 sm:py-20 lg:py-24 border-y"
+        style={{
+          backgroundColor: "var(--theme-surface)",
+          borderColor: "var(--theme-border)",
+        }}
+      >
         <div className="osieka-container">
-          <div className="flex flex-col md:flex-row md:items-end justify-between mb-10 sm:mb-14 gap-4 sm:gap-6">
+          <div className="flex flex-col md:flex-row md:items-end justify-between mb-10 sm:mb-12 gap-4">
             <div>
-              <div className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-[0.2em] text-[#D97736] bg-[#F4EFE6] border border-[#D97736]/30 px-4 py-1.5 rounded-full mb-3 sm:mb-4">
-                <Sun className="w-3.5 h-3.5 text-[#D97736]" />
+              <div
+                className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-[0.2em] border px-4 py-1.5 rounded-full mb-3"
+                style={{
+                  color: "var(--theme-accent)",
+                  backgroundColor: "var(--theme-bg)",
+                  borderColor: "var(--theme-border)",
+                }}
+              >
+                <Sun className="w-3.5 h-3.5" />
                 Restful Accommodations
               </div>
-              <h2 className="font-osieka-serif text-2xl sm:text-4xl lg:text-5xl font-bold text-[#23140B]">
+              <h2
+                className="font-osieka-serif text-2xl sm:text-4xl lg:text-[42px] font-bold"
+                style={{ color: "var(--theme-ink-deep)" }}
+              >
                 Sanctuaries of Rest &amp; Warmth
               </h2>
             </div>
-            <p className="text-xs sm:text-sm lg:text-base text-[#6B4C35] max-w-md">
+            <p className="text-xs sm:text-sm lg:text-base max-w-md" style={{ color: "var(--theme-muted)" }}>
               Every lodge at Osieka Resort is powered 100% by off-grid solar energy, featuring inverter air
-              conditioning, crisp linens, satellite television, and private en-suite bathrooms.
+              conditioning, crisp linens, satellite TV, and private en-suite bathrooms.
             </p>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6 sm:gap-8 lg:gap-10 mb-10 sm:mb-14">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6 lg:gap-8 mb-10 sm:mb-12">
             {/* Standard Room Card */}
-            <Card className="overflow-hidden rounded-3xl border border-[#3D2516]/15 bg-[#F4EFE6] shadow-lg hover:shadow-2xl transition-all duration-300 flex flex-col">
-              <div className="relative h-64 sm:h-80 lg:h-96 w-full overflow-hidden">
+            <Card
+              className="overflow-hidden rounded-3xl border shadow-lg hover:shadow-2xl transition-all duration-300 flex flex-col"
+              style={{
+                backgroundColor: "var(--theme-bg)",
+                borderColor: "var(--theme-border)",
+              }}
+            >
+              <div className="relative h-64 sm:h-72 lg:h-80 w-full overflow-hidden">
                 <Image
                   src="/14.jpg"
                   alt="Standard Room"
                   fill
                   className="object-cover hover:scale-105 transition-transform duration-700"
                 />
-                <div className="absolute inset-0 bg-gradient-to-t from-[#23140B]/65 via-transparent to-transparent" />
-                <div className="absolute top-3 left-3 sm:top-4 sm:left-4">
-                  <Badge className="bg-[#437A6C] hover:bg-[#2F594E] text-[#FAF7F2] font-bold px-3 py-1 text-[11px] sm:text-xs uppercase tracking-wider">
+                <div className="absolute inset-0 bg-gradient-to-t from-black/65 via-transparent to-transparent" />
+                <div className="absolute top-3.5 left-3.5">
+                  <Badge
+                    className="text-white font-bold px-3 py-1 text-[11px] uppercase tracking-wider border-0"
+                    style={{ backgroundColor: "var(--theme-secondary)" }}
+                  >
                     Solo &amp; Business Retreat
                   </Badge>
                 </div>
-                <div className="absolute bottom-3 right-3 sm:bottom-4 sm:right-4">
-                  <div className="bg-[#23140B]/90 backdrop-blur-md text-[#FAF7F2] border border-[#D97736]/50 px-3.5 py-1.5 sm:px-4 sm:py-2 rounded-full">
-                    <span className="font-osieka-serif text-lg sm:text-xl font-bold text-[#E8A574]">₦10,000</span>
-                    <span className="text-[11px] sm:text-xs text-[#F4EFE6]/80"> / night</span>
+                <div className="absolute bottom-3.5 right-3.5">
+                  <div className="bg-black/80 backdrop-blur-md text-white border border-white/20 px-4 py-1.5 rounded-full">
+                    <span className="font-osieka-serif text-lg sm:text-xl font-bold" style={{ color: "var(--theme-accent-soft)" }}>
+                      ₦10,000
+                    </span>
+                    <span className="text-[11px] text-white/80"> / night</span>
                   </div>
                 </div>
               </div>
 
-              <CardContent className="p-5 sm:p-8 flex-1 flex flex-col justify-between space-y-5 sm:space-y-6">
+              <CardContent className="p-6 sm:p-7 flex-1 flex flex-col justify-between space-y-5">
                 <div>
-                  <h3 className="font-osieka-serif text-xl sm:text-3xl font-bold text-[#23140B] mb-2">
+                  <h3
+                    className="font-osieka-serif text-xl sm:text-2xl font-bold mb-2"
+                    style={{ color: "var(--theme-ink-deep)" }}
+                  >
                     Standard Room
                   </h3>
-                  <p className="text-[#5C402B] text-xs sm:text-sm lg:text-base leading-relaxed mb-4 sm:mb-5">
+                  <p className="text-xs sm:text-sm leading-relaxed mb-4" style={{ color: "var(--theme-ink)" }}>
                     Ideal for solo travelers and business guests. Features a plush double bed, 100% solar-powered
                     inverter air conditioning, flat-screen satellite TV, and a serene private bathroom.
                   </p>
-                  <div className="flex flex-wrap gap-1.5 sm:gap-2 text-[11px] sm:text-xs">
-                    {["100% Off-Grid Solar Power", "Solar Inverter AC", "Room Service", "En-Suite Bath"].map((pill) => (
+                  <div className="flex flex-wrap gap-1.5 text-[11px]">
+                    {["100% Off-Grid Solar", "Solar Inverter AC", "Room Service", "En-Suite Bath"].map((pill) => (
                       <span
                         key={pill}
-                        className="bg-[#FAF7F2] text-[#3D2516] border border-[#3D2516]/15 px-2.5 py-1 sm:px-3 rounded-full font-semibold"
+                        className="border px-2.5 py-1 rounded-full font-semibold"
+                        style={{
+                          backgroundColor: "var(--theme-surface)",
+                          color: "var(--theme-ink)",
+                          borderColor: "var(--theme-border)",
+                        }}
                       >
                         ✓ {pill}
                       </span>
@@ -485,55 +888,75 @@ function OsiekaResortContent() {
 
                 <Button
                   onClick={() => handleOpenBooking("standard")}
-                  className="w-full bg-[#3D2516] hover:bg-[#23140B] text-[#FAF7F2] font-bold py-5 sm:py-6 rounded-full gap-2 shadow-md active:scale-98 text-xs sm:text-sm"
+                  className="w-full text-white font-bold h-12 rounded-full gap-2 shadow-md active:scale-98 text-xs sm:text-sm hover:opacity-95"
+                  style={{ backgroundColor: "var(--theme-ink-deep)" }}
                 >
-                  Reserve Standard Room <ArrowRight className="w-4 h-4 text-[#D97736]" />
+                  Reserve Standard Room <ArrowRight className="w-4 h-4" style={{ color: "var(--theme-accent-soft)" }} />
                 </Button>
               </CardContent>
             </Card>
 
             {/* VIP Suite Card */}
-            <Card className="overflow-hidden rounded-3xl border-2 border-[#D97736]/60 bg-[#F4EFE6] shadow-xl hover:shadow-2xl transition-all duration-300 flex flex-col relative">
-              <div className="relative h-64 sm:h-80 lg:h-96 w-full overflow-hidden">
+            <Card
+              className="overflow-hidden rounded-3xl border-2 shadow-xl hover:shadow-2xl transition-all duration-300 flex flex-col relative"
+              style={{
+                backgroundColor: "var(--theme-bg)",
+                borderColor: "var(--theme-accent)",
+              }}
+            >
+              <div className="relative h-64 sm:h-72 lg:h-80 w-full overflow-hidden">
                 <Image
                   src="/13.jpg"
                   alt="VIP Suite"
                   fill
                   className="object-cover hover:scale-105 transition-transform duration-700"
                 />
-                <div className="absolute inset-0 bg-gradient-to-t from-[#23140B]/65 via-transparent to-transparent" />
-                <div className="absolute top-3 left-3 sm:top-4 sm:left-4">
-                  <Badge className="bg-[#D97736] hover:bg-[#C06225] text-[#FAF7F2] font-extrabold px-3 py-1 text-[11px] sm:text-xs uppercase tracking-wider shadow">
+                <div className="absolute inset-0 bg-gradient-to-t from-black/65 via-transparent to-transparent" />
+                <div className="absolute top-3.5 left-3.5">
+                  <Badge
+                    className="text-white font-extrabold px-3 py-1 text-[11px] uppercase tracking-wider shadow border-0"
+                    style={{ backgroundColor: "var(--theme-accent)" }}
+                  >
                     ★ Signature VIP Suite
                   </Badge>
                 </div>
-                <div className="absolute bottom-3 right-3 sm:bottom-4 sm:right-4">
-                  <div className="bg-[#23140B]/90 backdrop-blur-md text-[#FAF7F2] border border-[#D97736] px-3.5 py-1.5 sm:px-4 sm:py-2 rounded-full">
-                    <span className="font-osieka-serif text-lg sm:text-xl font-bold text-[#D97736]">₦15,000</span>
-                    <span className="text-[11px] sm:text-xs text-[#F4EFE6]/80"> / night</span>
+                <div className="absolute bottom-3.5 right-3.5">
+                  <div className="bg-black/80 backdrop-blur-md text-white border border-white/25 px-4 py-1.5 rounded-full">
+                    <span className="font-osieka-serif text-lg sm:text-xl font-bold" style={{ color: "var(--theme-accent-soft)" }}>
+                      ₦15,000
+                    </span>
+                    <span className="text-[11px] text-white/80"> / night</span>
                   </div>
                 </div>
               </div>
 
-              <CardContent className="p-5 sm:p-8 flex-1 flex flex-col justify-between space-y-5 sm:space-y-6">
+              <CardContent className="p-6 sm:p-7 flex-1 flex flex-col justify-between space-y-5">
                 <div>
-                  <h3 className="font-osieka-serif text-xl sm:text-3xl font-bold text-[#23140B] mb-2">
+                  <h3
+                    className="font-osieka-serif text-xl sm:text-2xl font-bold mb-2"
+                    style={{ color: "var(--theme-ink-deep)" }}
+                  >
                     Executive VIP Suite
                   </h3>
-                  <p className="text-[#5C402B] text-xs sm:text-sm lg:text-base leading-relaxed mb-4 sm:mb-5">
+                  <p className="text-xs sm:text-sm leading-relaxed mb-4" style={{ color: "var(--theme-ink)" }}>
                     Our most spacious suite tailored for couples, VIP guests, and weekend retreats. Includes executive
                     king bedding, priority dining &amp; bar room service, 100% solar inverter AC, and tranquil views.
                   </p>
-                  <div className="flex flex-wrap gap-1.5 sm:gap-2 text-[11px] sm:text-xs">
+                  <div className="flex flex-wrap gap-1.5 text-[11px]">
                     {[
                       "Spacious Executive Layout",
-                      "24/7 Off-Grid Solar AC & TV",
+                      "24/7 Solar AC & TV",
                       "Priority VIP Concierge",
                       "Luxury En-Suite",
                     ].map((pill) => (
                       <span
                         key={pill}
-                        className="bg-[#FAF7F2] text-[#2F594E] border border-[#437A6C]/30 px-2.5 py-1 sm:px-3 rounded-full font-semibold"
+                        className="border px-2.5 py-1 rounded-full font-semibold"
+                        style={{
+                          backgroundColor: "var(--theme-surface)",
+                          color: "var(--theme-secondary-deep)",
+                          borderColor: "var(--theme-border)",
+                        }}
                       >
                         ✓ {pill}
                       </span>
@@ -543,7 +966,8 @@ function OsiekaResortContent() {
 
                 <Button
                   onClick={() => handleOpenBooking("vip")}
-                  className="w-full bg-[#D97736] hover:bg-[#C06225] text-[#FAF7F2] font-bold py-5 sm:py-6 rounded-full gap-2 shadow-lg active:scale-98 text-xs sm:text-sm"
+                  className="w-full text-white font-bold h-12 rounded-full gap-2 shadow-lg active:scale-98 text-xs sm:text-sm hover:opacity-95"
+                  style={{ backgroundColor: "var(--theme-accent)" }}
                 >
                   Reserve VIP Suite <ArrowRight className="w-4 h-4" />
                 </Button>
@@ -551,14 +975,15 @@ function OsiekaResortContent() {
             </Card>
           </div>
 
-          {/* Deep Espresso Amenities Banner — Strict 90% / 80% Container Width */}
+          {/* Amenities Banner */}
           <div
-            className="text-[#FAF7F2] rounded-3xl p-6 sm:p-11 shadow-2xl border border-[#D97736]/30"
-            style={{
-              background: "linear-gradient(135deg, #23140B 0%, #3D2516 60%, #2F594E 100%)",
-            }}
+            className="text-white rounded-3xl p-6 sm:p-9 shadow-xl border border-white/15"
+            style={{ background: "var(--theme-dark-gradient)" }}
           >
-            <h3 className="font-osieka-serif text-lg sm:text-2xl font-bold text-center text-[#E8A574] mb-6 sm:mb-8 tracking-wide">
+            <h3
+              className="font-osieka-serif text-lg sm:text-2xl font-bold text-center mb-6 tracking-wide"
+              style={{ color: "var(--theme-accent-soft)" }}
+            >
               Every Lodge at Osieka Resort Includes
             </h3>
             <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4 sm:gap-6 text-center">
@@ -573,11 +998,14 @@ function OsiekaResortContent() {
                   key={item.title}
                   className={`flex flex-col items-center gap-2 ${idx === 4 ? "col-span-2 sm:col-span-1" : ""}`}
                 >
-                  <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-2xl bg-[#FAF7F2]/10 border border-[#D97736]/30 flex items-center justify-center text-[#D97736]">
-                    <item.icon className="w-5 h-5 sm:w-6 sm:h-6" />
+                  <div
+                    className="w-11 h-11 rounded-2xl bg-white/10 border border-white/15 flex items-center justify-center"
+                    style={{ color: "var(--theme-accent-soft)" }}
+                  >
+                    <item.icon className="w-5 h-5" />
                   </div>
-                  <span className="text-xs sm:text-sm font-bold text-[#FAF7F2]">{item.title}</span>
-                  <span className="text-[10px] sm:text-xs text-[#F4EFE6]/70 leading-tight">{item.sub}</span>
+                  <span className="text-xs sm:text-sm font-bold text-white">{item.title}</span>
+                  <span className="text-[11px] text-white/70 leading-tight">{item.sub}</span>
                 </div>
               ))}
             </div>
@@ -585,15 +1013,21 @@ function OsiekaResortContent() {
         </div>
       </section>
 
-      {/* Culinary / Restaurant Section — Strict 90% / 80% Width */}
-      <section id="restaurant" className="py-16 sm:py-24 lg:py-28 bg-[#F4EFE6]">
+      {/* Culinary / Restaurant Section */}
+      <section id="restaurant" className="py-16 sm:py-20 lg:py-24">
         <div className="osieka-container">
-          <div className="grid lg:grid-cols-12 gap-8 lg:gap-12 items-center">
-            <div className="lg:col-span-6 relative h-[320px] sm:h-[460px] lg:h-[520px] rounded-3xl overflow-hidden shadow-2xl border-4 sm:border-8 border-[#FAF7F2]">
+          <div className="grid lg:grid-cols-12 gap-10 lg:gap-12 items-center">
+            <div
+              className="lg:col-span-6 relative h-[320px] sm:h-[440px] lg:h-[490px] rounded-3xl overflow-hidden shadow-2xl border-4 sm:border-8"
+              style={{ borderColor: "var(--theme-surface)" }}
+            >
               <Image src="/22.jpeg" alt="Osieka Resort Restaurant" fill className="object-cover" />
-              <div className="absolute inset-0 bg-gradient-to-t from-[#23140B]/60 via-transparent to-transparent" />
-              <div className="absolute bottom-4 left-4 right-4 sm:bottom-6 sm:left-6 sm:right-6 bg-[#23140B]/85 backdrop-blur-md p-3.5 sm:p-4 rounded-2xl border border-[#D97736]/40 text-[#FAF7F2]">
-                <div className="text-[10px] sm:text-xs font-bold uppercase tracking-widest text-[#D97736]">
+              <div className="absolute inset-0 bg-gradient-to-t from-black/65 via-transparent to-transparent" />
+              <div className="absolute bottom-4 left-4 right-4 sm:bottom-6 sm:left-6 sm:right-6 bg-black/75 backdrop-blur-md p-4 rounded-2xl border border-white/15 text-white">
+                <div
+                  className="text-[10px] sm:text-xs font-bold uppercase tracking-widest"
+                  style={{ color: "var(--theme-accent-soft)" }}
+                >
                   Open Daily • 7:00 AM – 10:00 PM
                 </div>
                 <div className="font-osieka-serif text-base sm:text-lg font-bold mt-0.5">
@@ -602,23 +1036,36 @@ function OsiekaResortContent() {
               </div>
             </div>
 
-            <div className="lg:col-span-6 space-y-5 sm:space-y-6">
-              <div className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-[0.2em] text-[#D97736] bg-[#FAF7F2] border border-[#D97736]/30 px-4 py-1.5 rounded-full">
+            <div className="lg:col-span-6 space-y-5">
+              <div
+                className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-[0.2em] border px-4 py-1.5 rounded-full"
+                style={{
+                  color: "var(--theme-accent)",
+                  backgroundColor: "var(--theme-surface)",
+                  borderColor: "var(--theme-border)",
+                }}
+              >
                 <Utensils className="w-3.5 h-3.5" /> African &amp; Continental Kitchen
               </div>
-              <h2 className="font-osieka-serif text-2xl sm:text-4xl lg:text-5xl font-bold text-[#23140B] leading-tight">
+              <h2
+                className="font-osieka-serif text-2xl sm:text-4xl lg:text-[42px] font-bold leading-tight"
+                style={{ color: "var(--theme-ink-deep)" }}
+              >
                 Fresh, Local &amp; Soulful — Flavors of Osieka
               </h2>
-              <p className="text-sm sm:text-base lg:text-lg text-[#5C402B] leading-relaxed">
+              <p className="text-sm sm:text-base leading-relaxed" style={{ color: "var(--theme-ink)" }}>
                 Our culinary team celebrates authentic Nigerian heritage alongside classic continental favorites—each
                 dish prepared fresh upon order with aromatic native spices.
               </p>
 
               <div className="space-y-3">
-                <h4 className="text-xs font-extrabold uppercase tracking-[0.2em] text-[#437A6C]">
+                <h4
+                  className="text-xs font-extrabold uppercase tracking-[0.2em]"
+                  style={{ color: "var(--theme-secondary)" }}
+                >
                   Chef&apos;s Signature Specialties
                 </h4>
-                <div className="grid gap-2.5 sm:gap-3.5">
+                <div className="grid gap-3">
                   {[
                     {
                       name: "Osieka Charcoal-Grilled Fish Platter",
@@ -638,13 +1085,31 @@ function OsiekaResortContent() {
                   ].map((dish) => (
                     <div
                       key={dish.name}
-                      className="p-3.5 sm:p-4 bg-[#FAF7F2] rounded-2xl border border-[#3D2516]/12 shadow-sm flex items-center justify-between gap-3 hover:border-[#D97736]/50 transition"
+                      className="p-4 rounded-2xl border shadow-sm flex items-center justify-between gap-3 transition hover:shadow-md"
+                      style={{
+                        backgroundColor: "var(--theme-surface)",
+                        borderColor: "var(--theme-border)",
+                      }}
                     >
                       <div>
-                        <h5 className="font-osieka-serif text-base sm:text-lg font-bold text-[#23140B]">{dish.name}</h5>
-                        <p className="text-[11px] sm:text-xs text-[#6B4C35] mt-0.5">{dish.desc}</p>
+                        <h5
+                          className="font-osieka-serif text-base sm:text-lg font-bold"
+                          style={{ color: "var(--theme-ink-deep)" }}
+                        >
+                          {dish.name}
+                        </h5>
+                        <p className="text-xs mt-0.5" style={{ color: "var(--theme-muted)" }}>
+                          {dish.desc}
+                        </p>
                       </div>
-                      <Badge className="bg-[#437A6C]/15 text-[#2F594E] border border-[#437A6C]/30 shrink-0 font-bold text-[10px] sm:text-xs">
+                      <Badge
+                        className="shrink-0 font-bold text-[10px] sm:text-xs border"
+                        style={{
+                          backgroundColor: "var(--theme-bg)",
+                          color: "var(--theme-secondary-deep)",
+                          borderColor: "var(--theme-border)",
+                        }}
+                      >
                         {dish.tag}
                       </Badge>
                     </div>
@@ -652,9 +1117,10 @@ function OsiekaResortContent() {
                 </div>
               </div>
 
-              <div className="pt-2">
+              <div className="pt-1">
                 <Button
-                  className="w-full sm:w-auto bg-[#D97736] hover:bg-[#C06225] text-[#FAF7F2] font-bold px-8 py-5 sm:py-6 rounded-full shadow-md active:scale-95 text-xs sm:text-sm"
+                  className="w-full sm:w-auto text-white font-bold px-8 h-12 rounded-full shadow-md active:scale-95 text-xs sm:text-sm hover:opacity-95"
+                  style={{ backgroundColor: "var(--theme-accent)" }}
                   onClick={() => handleOpenBooking("standard")}
                 >
                   Reserve a Stay &amp; Dining Table
@@ -665,23 +1131,40 @@ function OsiekaResortContent() {
         </div>
       </section>
 
-      {/* Bar, Lounge & Weekend Bonfire Section — Strict 90% / 80% Width */}
-      <section id="drinks" className="py-16 sm:py-24 lg:py-28 bg-[#FAF7F2] border-t border-[#3D2516]/10">
+      {/* Bar, Lounge & Weekend Bonfire Section */}
+      <section
+        id="drinks"
+        className="py-16 sm:py-20 lg:py-24 border-t"
+        style={{
+          backgroundColor: "var(--theme-surface)",
+          borderColor: "var(--theme-border)",
+        }}
+      >
         <div className="osieka-container">
-          <div className="grid lg:grid-cols-12 gap-8 lg:gap-12 items-center">
-            <div className="lg:col-span-6 space-y-5 sm:space-y-6">
-              <div className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-[0.2em] text-[#437A6C] bg-[#F4EFE6] border border-[#437A6C]/30 px-4 py-1.5 rounded-full">
-                <Wine className="w-3.5 h-3.5 text-[#D97736]" /> Outdoor Bar &amp; Bonfire Lounge
+          <div className="grid lg:grid-cols-12 gap-10 lg:gap-12 items-center">
+            <div className="lg:col-span-6 space-y-5">
+              <div
+                className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-[0.2em] border px-4 py-1.5 rounded-full"
+                style={{
+                  color: "var(--theme-secondary)",
+                  backgroundColor: "var(--theme-bg)",
+                  borderColor: "var(--theme-border)",
+                }}
+              >
+                <Wine className="w-3.5 h-3.5" style={{ color: "var(--theme-accent)" }} /> Outdoor Bar &amp; Bonfire Lounge
               </div>
-              <h2 className="font-osieka-serif text-2xl sm:text-4xl lg:text-5xl font-bold text-[#23140B] leading-tight">
+              <h2
+                className="font-osieka-serif text-2xl sm:text-4xl lg:text-[42px] font-bold leading-tight"
+                style={{ color: "var(--theme-ink-deep)" }}
+              >
                 Sip &amp; Unwind Under the Evening Sky
               </h2>
-              <p className="text-sm sm:text-base lg:text-lg text-[#5C402B] leading-relaxed">
+              <p className="text-sm sm:text-base leading-relaxed" style={{ color: "var(--theme-ink)" }}>
                 As the sun dips behind the hills of Ogori, our open-air bar and lounge come alive. Enjoy ice-cold beers,
                 fine wines, freshly pressed fruit smoothies, or signature cocktails around our weekend bonfire.
               </p>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 sm:gap-3.5">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 {[
                   "Ice-cold local & international beers",
                   "Freshly blended tropical smoothies",
@@ -690,16 +1173,28 @@ function OsiekaResortContent() {
                 ].map((item) => (
                   <div
                     key={item}
-                    className="flex items-center gap-3 p-3.5 sm:p-4 bg-[#F4EFE6] rounded-2xl border border-[#3D2516]/12"
+                    className="flex items-center gap-3 p-3.5 rounded-2xl border"
+                    style={{
+                      backgroundColor: "var(--theme-bg)",
+                      borderColor: "var(--theme-border)",
+                    }}
                   >
-                    <div className="w-2.5 h-2.5 bg-[#D97736] rounded-full shrink-0" />
-                    <span className="text-xs sm:text-sm font-bold text-[#23140B]">{item}</span>
+                    <div
+                      className="w-2.5 h-2.5 rounded-full shrink-0"
+                      style={{ backgroundColor: "var(--theme-accent)" }}
+                    />
+                    <span className="text-xs sm:text-sm font-bold" style={{ color: "var(--theme-ink-deep)" }}>
+                      {item}
+                    </span>
                   </div>
                 ))}
               </div>
             </div>
 
-            <div className="lg:col-span-6 relative h-[300px] sm:h-[440px] lg:h-[500px] rounded-3xl overflow-hidden shadow-2xl border-4 sm:border-8 border-[#F4EFE6]">
+            <div
+              className="lg:col-span-6 relative h-[300px] sm:h-[420px] lg:h-[470px] rounded-3xl overflow-hidden shadow-2xl border-4 sm:border-8"
+              style={{ borderColor: "var(--theme-bg)" }}
+            >
               <Image src="/drinks.jpg" alt="Osieka Resort Bar & Lounge" fill className="object-cover" />
             </div>
           </div>
@@ -709,35 +1204,41 @@ function OsiekaResortContent() {
       {/* Newsletter Dispatch Section */}
       <NewsletterSection />
 
-      {/* Visual Gallery Section — Strict 90% / 80% Width */}
-      <section id="gallery" className="py-16 sm:py-24 lg:py-28 bg-[#F4EFE6]">
+      {/* Visual Gallery Section with Interactive Lightbox */}
+      <section id="gallery" className="py-16 sm:py-20 lg:py-24">
         <div className="osieka-container">
-          <div className="flex flex-col md:flex-row md:items-end justify-between mb-10 sm:mb-14 gap-4 sm:gap-6">
+          <div className="flex flex-col md:flex-row md:items-end justify-between mb-10 sm:mb-12 gap-4">
             <div>
-              <div className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-[0.2em] text-[#437A6C] bg-[#FAF7F2] border border-[#437A6C]/30 px-4 py-1.5 rounded-full mb-3">
+              <div
+                className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-[0.2em] border px-4 py-1.5 rounded-full mb-3"
+                style={{
+                  color: "var(--theme-secondary)",
+                  backgroundColor: "var(--theme-surface)",
+                  borderColor: "var(--theme-border)",
+                }}
+              >
                 Visual Journey
               </div>
-              <h2 className="font-osieka-serif text-2xl sm:text-4xl lg:text-5xl font-bold text-[#23140B]">
+              <h2
+                className="font-osieka-serif text-2xl sm:text-4xl lg:text-[42px] font-bold"
+                style={{ color: "var(--theme-ink-deep)" }}
+              >
                 Glimpses of Osieka Resort
               </h2>
             </div>
-            <p className="text-xs sm:text-sm lg:text-base text-[#6B4C35] max-w-md">
-              Explore our 100% solar-powered lodges, serene grounds, and culinary moments in Ogori.
+            <p className="text-xs sm:text-sm lg:text-base max-w-md" style={{ color: "var(--theme-muted)" }}>
+              Click any photo to explore our 100% solar-powered lodges, serene grounds, and culinary moments in Ogori.
             </p>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5 sm:gap-7">
-            {[
-              { src: "/4.jpg", label: "Resort Exterior & Lodges", tag: "Architecture" },
-              { src: "/5.jpg", label: "Signature Gourmet Cuisine", tag: "Kitchen" },
-              { src: "/14.jpg", label: "Restful Room Interior", tag: "Accommodations" },
-              { src: "/12.jpg", label: "Serene Outdoor Ambience", tag: "Sanctuary" },
-              { src: "/15.jpg", label: "Lounge & Bar Experience", tag: "Nightlife" },
-              { src: "/10.jpg", label: "Lush Nature & Gardens", tag: "Grounds" },
-            ].map((img) => (
-              <div
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5 sm:gap-6">
+            {GALLERY_ITEMS.map((img, idx) => (
+              <button
                 key={img.src}
-                className="group relative h-64 sm:h-80 overflow-hidden rounded-3xl shadow-lg border-4 border-[#FAF7F2]"
+                type="button"
+                onClick={() => setLightboxIndex(idx)}
+                className="group relative h-64 sm:h-72 overflow-hidden rounded-3xl shadow-lg border-4 text-left focus:outline-none focus:ring-2"
+                style={{ borderColor: "var(--theme-surface)" }}
               >
                 <Image
                   src={img.src}
@@ -745,164 +1246,227 @@ function OsiekaResortContent() {
                   fill
                   className="object-cover group-hover:scale-105 transition-transform duration-700"
                 />
-                <div className="absolute inset-0 bg-gradient-to-t from-[#23140B]/85 via-[#23140B]/20 to-transparent opacity-85 group-hover:opacity-100 transition-opacity duration-300 flex flex-col justify-end p-5 sm:p-6">
-                  <span className="text-[10px] font-bold uppercase tracking-[0.2em] text-[#D97736]">{img.tag}</span>
-                  <span className="font-osieka-serif text-lg sm:text-xl font-bold text-[#FAF7F2] mt-0.5">{img.label}</span>
+                <div className="absolute top-3 right-3 w-8 h-8 rounded-full bg-black/45 backdrop-blur-md text-white flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
+                  <Expand className="w-4 h-4" />
                 </div>
-              </div>
+                <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/15 to-transparent flex flex-col justify-end p-5">
+                  <span
+                    className="text-[10px] font-bold uppercase tracking-[0.2em]"
+                    style={{ color: "var(--theme-accent-soft)" }}
+                  >
+                    {img.tag}
+                  </span>
+                  <span className="font-osieka-serif text-lg sm:text-xl font-bold text-white mt-0.5">
+                    {img.label}
+                  </span>
+                </div>
+              </button>
             ))}
           </div>
         </div>
       </section>
 
-      {/* Guest Testimonials Section — Strict 90% / 80% Width */}
-      <section className="py-16 sm:py-24 bg-[#FAF7F2] border-t border-[#3D2516]/10">
+      {/* Guest Testimonials Section */}
+      <section
+        className="py-16 sm:py-20 border-t"
+        style={{
+          backgroundColor: "var(--theme-surface)",
+          borderColor: "var(--theme-border)",
+        }}
+      >
         <div className="osieka-container">
-          <div className="flex flex-col md:flex-row md:items-end justify-between mb-10 sm:mb-14 gap-4 sm:gap-6">
+          <div className="flex flex-col md:flex-row md:items-end justify-between mb-10 gap-4">
             <div>
-              <div className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-[0.2em] text-[#D97736] bg-[#F4EFE6] border border-[#D97736]/30 px-4 py-1.5 rounded-full mb-3">
+              <div
+                className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-[0.2em] border px-4 py-1.5 rounded-full mb-3"
+                style={{
+                  color: "var(--theme-accent)",
+                  backgroundColor: "var(--theme-bg)",
+                  borderColor: "var(--theme-border)",
+                }}
+              >
                 Guest Impressions
               </div>
-              <h2 className="font-osieka-serif text-2xl sm:text-4xl lg:text-5xl font-bold text-[#23140B]">
+              <h2
+                className="font-osieka-serif text-2xl sm:text-4xl lg:text-[42px] font-bold"
+                style={{ color: "var(--theme-ink-deep)" }}
+              >
                 Words From Our Guests
               </h2>
             </div>
-            <p className="text-xs sm:text-sm lg:text-base text-[#6B4C35] max-w-md">
+            <p className="text-xs sm:text-sm lg:text-base max-w-md" style={{ color: "var(--theme-muted)" }}>
               Verified experiences shared by guests who stayed and dined at Osieka Resort.
             </p>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-5 sm:gap-8">
-            <Card className="p-6 sm:p-10 rounded-3xl border border-[#3D2516]/15 bg-[#F4EFE6] shadow-md flex flex-col justify-between">
-              <div>
-                <div className="flex items-center justify-between mb-4 sm:mb-5">
-                  <Quote className="w-7 h-7 sm:w-9 sm:h-9 text-[#D97736]" />
-                  <div className="flex gap-0.5">
-                    {[...Array(5)].map((_, i) => (
-                      <Star key={i} className="w-3.5 h-3.5 sm:w-4 sm:h-4 fill-[#D97736] text-[#D97736]" />
-                    ))}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            {[
+              {
+                quote:
+                  "Always a place to revisit—the rooms are spacious, the environment is serene, the kitchen serves both Continental and African delicacies, and the entire resort is 100% solar powered running all the A/Cs seamlessly. You will always want to come back again.",
+                author: "Adamadamosi Alao",
+                badge: "Verified Google Review",
+              },
+              {
+                quote:
+                  "Peaceful atmosphere, cool breeze, and reliable 24/7 solar-powered comfort in Ogori. Great spot to relax and unwind with friends and family.",
+                author: "Andrawus Ezekiel (Eazy1)",
+                badge: "Local Guide • Google Review",
+              },
+            ].map((review) => (
+              <Card
+                key={review.author}
+                className="p-6 sm:p-8 rounded-3xl border shadow-md flex flex-col justify-between"
+                style={{
+                  backgroundColor: "var(--theme-bg)",
+                  borderColor: "var(--theme-border)",
+                }}
+              >
+                <div>
+                  <div className="flex items-center justify-between mb-4">
+                    <Quote className="w-7 h-7 sm:w-8 sm:h-8" style={{ color: "var(--theme-accent)" }} />
+                    <div className="flex gap-0.5">
+                      {[...Array(5)].map((_, i) => (
+                        <Star
+                          key={i}
+                          className="w-4 h-4"
+                          style={{ fill: "var(--theme-accent)", color: "var(--theme-accent)" }}
+                        />
+                      ))}
+                    </div>
                   </div>
+                  <p className="mb-5 italic leading-relaxed text-sm sm:text-base" style={{ color: "var(--theme-ink)" }}>
+                    &ldquo;{review.quote}&rdquo;
+                  </p>
                 </div>
-                <p className="text-[#3D2516] mb-5 sm:mb-6 italic leading-relaxed text-sm sm:text-lg">
-                  &ldquo;Always a place to revisit—the rooms are spacious, the environment is serene, the kitchen serves
-                  both Continental and African delicacies, and the entire resort is 100% solar powered running all the
-                  A/Cs seamlessly. You will always want to come back again.&rdquo;
-                </p>
-              </div>
-              <div className="border-t border-[#3D2516]/12 pt-3.5 flex items-center justify-between">
-                <p className="font-osieka-serif font-bold text-base sm:text-lg text-[#23140B]">adamadamosi alao</p>
-                <span className="text-[11px] sm:text-xs font-bold text-[#437A6C]">Verified Google Review</span>
-              </div>
-            </Card>
-
-            <Card className="p-6 sm:p-10 rounded-3xl border border-[#3D2516]/15 bg-[#F4EFE6] shadow-md flex flex-col justify-between">
-              <div>
-                <div className="flex items-center justify-between mb-4 sm:mb-5">
-                  <Quote className="w-7 h-7 sm:w-9 sm:h-9 text-[#D97736]" />
-                  <div className="flex gap-0.5">
-                    {[...Array(5)].map((_, i) => (
-                      <Star key={i} className="w-3.5 h-3.5 sm:w-4 sm:h-4 fill-[#D97736] text-[#D97736]" />
-                    ))}
-                  </div>
+                <div
+                  className="border-t pt-3.5 flex items-center justify-between gap-2"
+                  style={{ borderColor: "var(--theme-border)" }}
+                >
+                  <p className="font-osieka-serif font-bold text-base" style={{ color: "var(--theme-ink-deep)" }}>
+                    {review.author}
+                  </p>
+                  <span className="text-[11px] font-bold" style={{ color: "var(--theme-secondary)" }}>
+                    {review.badge}
+                  </span>
                 </div>
-                <p className="text-[#3D2516] mb-5 sm:mb-6 italic leading-relaxed text-sm sm:text-lg">
-                  &ldquo;Peaceful atmosphere, cool breeze, and reliable 24/7 solar-powered comfort in Ogori. Great spot
-                  to relax and unwind with friends and family.&rdquo;
-                </p>
-              </div>
-              <div className="border-t border-[#3D2516]/12 pt-3.5 flex items-center justify-between">
-                <p className="font-osieka-serif font-bold text-base sm:text-lg text-[#23140B]">andrawus ezekiel (Eazy1)</p>
-                <span className="text-[11px] sm:text-xs font-bold text-[#437A6C]">Local Guide • Google Review</span>
-              </div>
-            </Card>
+              </Card>
+            ))}
           </div>
         </div>
       </section>
 
-      {/* Contact & Concierge Section — Strict 90% / 80% Width */}
-      <section id="contact" className="py-16 sm:py-24 lg:py-28 bg-[#E6DEC8]/55 border-t border-[#3D2516]/12">
+      {/* Contact & Concierge Section */}
+      <section
+        id="contact"
+        className="py-16 sm:py-20 lg:py-24 border-t"
+        style={{
+          backgroundColor: "var(--theme-surface-alt)",
+          borderColor: "var(--theme-border)",
+        }}
+      >
         <div className="osieka-container">
-          <div className="flex flex-col md:flex-row md:items-end justify-between mb-10 sm:mb-14 gap-4 sm:gap-6">
+          <div className="flex flex-col md:flex-row md:items-end justify-between mb-10 gap-4">
             <div>
-              <div className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-[0.2em] text-[#437A6C] bg-[#FAF7F2] border border-[#437A6C]/30 px-4 py-1.5 rounded-full mb-3">
+              <div
+                className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-[0.2em] border px-4 py-1.5 rounded-full mb-3"
+                style={{
+                  color: "var(--theme-secondary)",
+                  backgroundColor: "var(--theme-surface)",
+                  borderColor: "var(--theme-border)",
+                }}
+              >
                 Concierge &amp; Directions
               </div>
-              <h2 className="font-osieka-serif text-2xl sm:text-4xl lg:text-5xl font-bold text-[#23140B]">
+              <h2
+                className="font-osieka-serif text-2xl sm:text-4xl lg:text-[42px] font-bold"
+                style={{ color: "var(--theme-ink-deep)" }}
+              >
                 Visit Osieka Resort
               </h2>
             </div>
-            <p className="text-xs sm:text-sm lg:text-base text-[#5C402B] max-w-md">
+            <p className="text-xs sm:text-sm lg:text-base max-w-md" style={{ color: "var(--theme-ink)" }}>
               Located in a peaceful enclave of Ayeromi, Ogori with smooth road access. Open 7 days a week.
             </p>
           </div>
 
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 sm:gap-10">
-            <div className="space-y-6 bg-[#FAF7F2] p-6 sm:p-10 rounded-3xl shadow-lg border border-[#3D2516]/12 flex flex-col justify-between">
-              <div className="space-y-5 sm:space-y-6">
-                <div className="flex items-start space-x-3.5 sm:space-x-4">
-                  <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-2xl bg-[#D97736]/15 flex items-center justify-center text-[#D97736] shrink-0">
-                    <MapPin className="w-4 h-4 sm:w-5 sm:h-5" />
-                  </div>
-                  <div>
-                    <h3 className="font-osieka-serif text-base sm:text-lg font-bold text-[#23140B]">Resort Address</h3>
-                    <p className="text-[#5C402B] text-xs sm:text-sm mt-0.5">Ayeromi, Ogori 263103, Kogi State, Nigeria</p>
-                    <Link
-                      href="https://maps.app.goo.gl/uQTAcPXbbTwtY9929"
-                      target="_blank"
-                      className="text-[#D97736] hover:text-[#C06225] text-xs font-bold inline-block mt-1"
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 lg:gap-8">
+            <div
+              className="space-y-6 p-6 sm:p-8 rounded-3xl shadow-lg border flex flex-col justify-between"
+              style={{
+                backgroundColor: "var(--theme-surface)",
+                borderColor: "var(--theme-border)",
+              }}
+            >
+              <div className="space-y-5">
+                {[
+                  {
+                    icon: MapPin,
+                    title: "Resort Address",
+                    body: "Ayeromi, Ogori 263103, Kogi State, Nigeria",
+                    link: { href: "https://maps.app.goo.gl/uQTAcPXbbTwtY9929", label: "Open in Google Maps →" },
+                  },
+                  {
+                    icon: Phone,
+                    title: "Direct Concierge & WhatsApp",
+                    body: "0807 453 8555",
+                  },
+                  {
+                    icon: Mail,
+                    title: "Electronic Mail",
+                    body: "osiekaresort@gmail.com",
+                  },
+                  {
+                    icon: Clock,
+                    title: "Resort Hours",
+                    body: "Restaurant: 7:00 AM – 10:00 PM • Bar & Lounge: 12:00 PM – 12:00 AM • Check-In: 2:00 PM / Check-Out: 12:00 PM",
+                  },
+                ].map((info) => (
+                  <div key={info.title} className="flex items-start gap-4">
+                    <div
+                      className="w-11 h-11 rounded-2xl flex items-center justify-center shrink-0"
+                      style={{ backgroundColor: "var(--theme-bg)", color: "var(--theme-accent)" }}
                     >
-                      Open in Google Maps →
-                    </Link>
-                  </div>
-                </div>
-
-                <div className="flex items-start space-x-3.5 sm:space-x-4">
-                  <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-2xl bg-[#437A6C]/15 flex items-center justify-center text-[#437A6C] shrink-0">
-                    <Phone className="w-4 h-4 sm:w-5 sm:h-5" />
-                  </div>
-                  <div>
-                    <h3 className="font-osieka-serif text-base sm:text-lg font-bold text-[#23140B]">
-                      Direct Concierge &amp; WhatsApp
-                    </h3>
-                    <p className="text-[#5C402B] text-xs sm:text-sm mt-0.5 font-semibold">0807 453 8555</p>
-                  </div>
-                </div>
-
-                <div className="flex items-start space-x-3.5 sm:space-x-4">
-                  <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-2xl bg-[#D97736]/15 flex items-center justify-center text-[#D97736] shrink-0">
-                    <Mail className="w-4 h-4 sm:w-5 sm:h-5" />
-                  </div>
-                  <div>
-                    <h3 className="font-osieka-serif text-base sm:text-lg font-bold text-[#23140B]">Electronic Mail</h3>
-                    <p className="text-[#5C402B] text-xs sm:text-sm mt-0.5">osiekaresort@gmail.com</p>
-                  </div>
-                </div>
-
-                <div className="flex items-start space-x-3.5 sm:space-x-4">
-                  <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-2xl bg-[#437A6C]/15 flex items-center justify-center text-[#437A6C] shrink-0">
-                    <Clock className="w-4 h-4 sm:w-5 sm:h-5" />
-                  </div>
-                  <div>
-                    <h3 className="font-osieka-serif text-base sm:text-lg font-bold text-[#23140B]">Resort Hours</h3>
-                    <div className="text-[#5C402B] text-xs sm:text-sm space-y-0.5 mt-0.5">
-                      <p>Restaurant: 7:00 AM – 10:00 PM</p>
-                      <p>Bar &amp; Lounge: 12:00 PM – 12:00 AM</p>
-                      <p>Check-In: 2:00 PM • Check-Out: 12:00 PM</p>
+                      <info.icon className="w-5 h-5" />
+                    </div>
+                    <div>
+                      <h3 className="font-osieka-serif text-base sm:text-lg font-bold" style={{ color: "var(--theme-ink-deep)" }}>
+                        {info.title}
+                      </h3>
+                      <p className="text-xs sm:text-sm mt-0.5 leading-relaxed" style={{ color: "var(--theme-muted)" }}>
+                        {info.body}
+                      </p>
+                      {info.link && (
+                        <Link
+                          href={info.link.href}
+                          target="_blank"
+                          className="text-xs font-bold inline-block mt-1 hover:underline"
+                          style={{ color: "var(--theme-accent)" }}
+                        >
+                          {info.link.label}
+                        </Link>
+                      )}
                     </div>
                   </div>
-                </div>
+                ))}
               </div>
 
-              <div className="pt-4 flex flex-col sm:flex-row gap-2.5 sm:gap-3">
+              <div className="pt-4 flex flex-col sm:flex-row gap-3">
                 <Button
-                  className="w-full sm:w-auto bg-[#D97736] hover:bg-[#C06225] text-[#FAF7F2] font-bold rounded-full px-6 py-5 text-xs sm:text-sm active:scale-95"
+                  className="w-full sm:w-auto text-white font-bold rounded-full px-6 h-11 text-xs sm:text-sm active:scale-95 hover:opacity-95"
+                  style={{ backgroundColor: "var(--theme-accent)" }}
                   onClick={() => handleOpenBooking("standard")}
                 >
                   Reserve a Room Now
                 </Button>
                 <Button
                   variant="outline"
-                  className="w-full sm:w-auto border-[#3D2516]/30 text-[#3D2516] hover:bg-[#F4EFE6] rounded-full px-6 py-5 text-xs sm:text-sm active:scale-95"
+                  className="w-full sm:w-auto rounded-full px-6 h-11 text-xs sm:text-sm active:scale-95"
+                  style={{
+                    borderColor: "var(--theme-border)",
+                    color: "var(--theme-ink)",
+                    backgroundColor: "transparent",
+                  }}
                   onClick={() => window.open("https://maps.app.goo.gl/uQTAcPXbbTwtY9929", "_blank")}
                 >
                   Get Directions
@@ -910,132 +1474,199 @@ function OsiekaResortContent() {
               </div>
             </div>
 
-            <div className="bg-[#FAF7F2] rounded-3xl p-6 sm:p-10 shadow-lg border border-[#3D2516]/12">
+            <div
+              className="rounded-3xl p-6 sm:p-8 shadow-lg border"
+              style={{
+                backgroundColor: "var(--theme-surface)",
+                borderColor: "var(--theme-border)",
+              }}
+            >
               <div className="flex items-center justify-between gap-2 mb-2">
-                <h3 className="font-osieka-serif text-xl sm:text-3xl font-bold text-[#23140B]">
+                <h3 className="font-osieka-serif text-xl sm:text-2xl font-bold" style={{ color: "var(--theme-ink-deep)" }}>
                   Send a Message to Concierge
                 </h3>
-                <Badge className="bg-[#437A6C]/15 text-[#437A6C] border border-[#437A6C]/30 text-[10px]">
+                <Badge
+                  className="text-[10px] border"
+                  style={{
+                    backgroundColor: "var(--theme-bg)",
+                    color: "var(--theme-secondary)",
+                    borderColor: "var(--theme-border)",
+                  }}
+                >
                   Live Message Board
                 </Badge>
               </div>
-              <p className="text-xs text-[#6B4C35] mb-5 sm:mb-6 leading-relaxed">
-                Submit a direct message or inquiry below. Your message and contact details are delivered straight to our
-                Concierge Message Board &amp; Email Dispatch for prompt follow-up.
+              <p className="text-xs mb-5 leading-relaxed" style={{ color: "var(--theme-muted)" }}>
+                Submit a direct message or inquiry below. Your message is delivered straight to our Concierge Message
+                Board for prompt follow-up.
               </p>
 
               {contactSuccessId ? (
-                <div className="p-5 sm:p-6 rounded-2xl bg-[#F4EFE6] border border-[#437A6C]/35 space-y-3.5 text-center">
-                  <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-full bg-[#437A6C]/15 text-[#437A6C] flex items-center justify-center mx-auto">
-                    <CheckCircle2 className="w-5 h-5 sm:w-6 sm:h-6" />
+                <div
+                  className="p-6 rounded-2xl border space-y-4 text-center"
+                  style={{
+                    backgroundColor: "var(--theme-bg)",
+                    borderColor: "var(--theme-border)",
+                  }}
+                >
+                  <div
+                    className="w-12 h-12 rounded-full flex items-center justify-center mx-auto"
+                    style={{ backgroundColor: "var(--theme-surface)", color: "var(--theme-secondary)" }}
+                  >
+                    <CheckCircle2 className="w-6 h-6" />
                   </div>
                   <div className="space-y-1">
-                    <div className="text-[11px] font-bold uppercase tracking-widest text-[#437A6C]">
+                    <div className="text-[11px] font-bold uppercase tracking-widest" style={{ color: "var(--theme-secondary)" }}>
                       Reference #{contactSuccessId}
                     </div>
-                    <h4 className="font-osieka-serif text-lg sm:text-xl font-bold text-[#23140B]">
+                    <h4 className="font-osieka-serif text-lg sm:text-xl font-bold" style={{ color: "var(--theme-ink-deep)" }}>
                       Message Received on Our Concierge Board
                     </h4>
-                    <p className="text-xs text-[#5C402B] leading-relaxed">
-                      Thank you for reaching out to Osieka Resort. Our hospitality desk has received your message and
-                      added your email to our dispatch list.
+                    <p className="text-xs leading-relaxed" style={{ color: "var(--theme-muted)" }}>
+                      Thank you for reaching out to Osieka Resort. Our hospitality desk has logged your inquiry and will
+                      respond promptly.
                     </p>
                   </div>
-                  <div className="flex flex-col sm:flex-row justify-center gap-2.5 pt-2">
+                  <div className="flex flex-col sm:flex-row justify-center gap-2.5 pt-1">
                     <Button
                       type="button"
                       variant="outline"
                       onClick={() => setContactSuccessId(null)}
-                      className="border-[#3D2516]/25 text-[#3D2516] rounded-full text-xs"
+                      className="rounded-full text-xs"
+                      style={{ borderColor: "var(--theme-border)", color: "var(--theme-ink)" }}
                     >
                       Send Another Message
                     </Button>
                     <Button
                       type="button"
                       onClick={() => handleOpenBooking("standard")}
-                      className="bg-[#D97736] hover:bg-[#C06225] text-[#FAF7F2] rounded-full text-xs font-bold"
+                      className="text-white rounded-full text-xs font-bold"
+                      style={{ backgroundColor: "var(--theme-accent)" }}
                     >
                       Open Room Reservation Desk
                     </Button>
                   </div>
                 </div>
               ) : (
-                <form onSubmit={handleContactSubmit} className="space-y-3.5 sm:space-y-4">
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                <form onSubmit={handleContactSubmit} className="space-y-3.5">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
-                      <label className="block text-xs font-bold text-[#3D2516] mb-1">First Name *</label>
+                      <label className="block text-xs font-bold mb-1" style={{ color: "var(--theme-ink)" }}>
+                        First Name *
+                      </label>
                       <input
                         type="text"
                         required
                         value={contactFirstName}
                         onChange={(e) => setContactFirstName(e.target.value)}
                         placeholder="First name"
-                        className="w-full px-3.5 py-2.5 sm:px-4 sm:py-3 bg-[#F4EFE6] border border-[#3D2516]/20 rounded-xl text-sm text-[#23140B] focus:outline-none focus:border-[#D97736]"
+                        className="w-full px-3.5 py-2.5 border rounded-xl text-sm focus:outline-none"
+                        style={{
+                          backgroundColor: "var(--theme-bg)",
+                          borderColor: "var(--theme-border)",
+                          color: "var(--theme-ink-deep)",
+                        }}
                       />
                     </div>
                     <div>
-                      <label className="block text-xs font-bold text-[#3D2516] mb-1">Last Name</label>
+                      <label className="block text-xs font-bold mb-1" style={{ color: "var(--theme-ink)" }}>
+                        Last Name
+                      </label>
                       <input
                         type="text"
                         value={contactLastName}
                         onChange={(e) => setContactLastName(e.target.value)}
                         placeholder="Last name"
-                        className="w-full px-3.5 py-2.5 sm:px-4 sm:py-3 bg-[#F4EFE6] border border-[#3D2516]/20 rounded-xl text-sm text-[#23140B] focus:outline-none focus:border-[#D97736]"
+                        className="w-full px-3.5 py-2.5 border rounded-xl text-sm focus:outline-none"
+                        style={{
+                          backgroundColor: "var(--theme-bg)",
+                          borderColor: "var(--theme-border)",
+                          color: "var(--theme-ink-deep)",
+                        }}
                       />
                     </div>
                   </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
-                      <label className="block text-xs font-bold text-[#3D2516] mb-1">Phone / WhatsApp *</label>
+                      <label className="block text-xs font-bold mb-1" style={{ color: "var(--theme-ink)" }}>
+                        Phone / WhatsApp *
+                      </label>
                       <input
                         type="tel"
                         required
                         value={contactPhone}
                         onChange={(e) => setContactPhone(e.target.value)}
                         placeholder="0803 000 0000"
-                        className="w-full px-3.5 py-2.5 sm:px-4 sm:py-3 bg-[#F4EFE6] border border-[#3D2516]/20 rounded-xl text-sm text-[#23140B] focus:outline-none focus:border-[#D97736]"
+                        className="w-full px-3.5 py-2.5 border rounded-xl text-sm focus:outline-none"
+                        style={{
+                          backgroundColor: "var(--theme-bg)",
+                          borderColor: "var(--theme-border)",
+                          color: "var(--theme-ink-deep)",
+                        }}
                       />
                     </div>
                     <div>
-                      <label className="block text-xs font-bold text-[#3D2516] mb-1">Email Address *</label>
+                      <label className="block text-xs font-bold mb-1" style={{ color: "var(--theme-ink)" }}>
+                        Email Address
+                      </label>
                       <input
                         type="email"
-                        required
                         value={contactEmail}
                         onChange={(e) => setContactEmail(e.target.value)}
                         placeholder="you@example.com"
-                        className="w-full px-3.5 py-2.5 sm:px-4 sm:py-3 bg-[#F4EFE6] border border-[#3D2516]/20 rounded-xl text-sm text-[#23140B] focus:outline-none focus:border-[#D97736]"
+                        className="w-full px-3.5 py-2.5 border rounded-xl text-sm focus:outline-none"
+                        style={{
+                          backgroundColor: "var(--theme-bg)",
+                          borderColor: "var(--theme-border)",
+                          color: "var(--theme-ink-deep)",
+                        }}
                       />
                     </div>
                   </div>
                   <div>
-                    <label className="block text-xs font-bold text-[#3D2516] mb-1">Inquiry Topic</label>
+                    <label className="block text-xs font-bold mb-1" style={{ color: "var(--theme-ink)" }}>
+                      Inquiry Topic
+                    </label>
                     <select
                       value={contactSubject}
                       onChange={(e) => setContactSubject(e.target.value)}
-                      className="w-full px-3.5 py-2.5 sm:px-4 sm:py-3 bg-[#F4EFE6] border border-[#3D2516]/20 rounded-xl text-sm text-[#23140B] focus:outline-none focus:border-[#D97736]"
+                      className="w-full px-3.5 py-2.5 border rounded-xl text-sm focus:outline-none"
+                      style={{
+                        backgroundColor: "var(--theme-bg)",
+                        borderColor: "var(--theme-border)",
+                        color: "var(--theme-ink-deep)",
+                      }}
                     >
                       <option value="Room & Suite Inquiry">Room &amp; Suite Inquiry</option>
                       <option value="Event, Retreat & Banqueting">Event, Retreat &amp; Banqueting</option>
+                      <option value="Ovia Festival / Holiday Group Booking">Ovia Festival / Holiday Group Booking</option>
                       <option value="Restaurant & Weekend Bonfire">Restaurant &amp; Weekend Bonfire</option>
                       <option value="General Concierge Question">General Concierge Question</option>
                     </select>
                   </div>
                   <div>
-                    <label className="block text-xs font-bold text-[#3D2516] mb-1">Your Message *</label>
+                    <label className="block text-xs font-bold mb-1" style={{ color: "var(--theme-ink)" }}>
+                      Your Message *
+                    </label>
                     <textarea
                       rows={3}
                       required
                       value={contactMessage}
                       onChange={(e) => setContactMessage(e.target.value)}
                       placeholder="Tell us about your preferred dates, suite requirements, or questions..."
-                      className="w-full px-3.5 py-2.5 sm:px-4 sm:py-3 bg-[#F4EFE6] border border-[#3D2516]/20 rounded-xl text-sm text-[#23140B] focus:outline-none focus:border-[#D97736]"
-                    ></textarea>
+                      className="w-full px-3.5 py-2.5 border rounded-xl text-sm focus:outline-none"
+                      style={{
+                        backgroundColor: "var(--theme-bg)",
+                        borderColor: "var(--theme-border)",
+                        color: "var(--theme-ink-deep)",
+                      }}
+                    />
                   </div>
                   <Button
                     type="submit"
                     disabled={isSubmittingContact}
-                    className="w-full bg-[#3D2516] hover:bg-[#23140B] text-[#FAF7F2] font-bold py-5 sm:py-6 rounded-full shadow-md active:scale-98 text-xs sm:text-sm"
+                    className="w-full text-white font-bold h-12 rounded-full shadow-md active:scale-98 text-xs sm:text-sm hover:opacity-95"
+                    style={{ backgroundColor: "var(--theme-ink-deep)" }}
                   >
                     {isSubmittingContact ? "Sending to Message Board..." : "Submit Message to Concierge"}
                   </Button>
@@ -1046,110 +1677,206 @@ function OsiekaResortContent() {
         </div>
       </section>
 
-      {/* Deep Espresso Brand Footer — Strict 90% / 80% Width */}
-      <footer className="bg-[#23140B] text-[#F4EFE6] py-12 sm:py-16 border-t border-[#D97736]/30">
+      {/* Brand Footer */}
+      <footer
+        className="text-white py-12 sm:py-14 border-t border-white/15"
+        style={{ background: "var(--theme-dark-gradient)" }}
+      >
         <div className="osieka-container">
-          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-12 gap-8 sm:gap-10 pb-10 sm:pb-12 border-b border-[#FAF7F2]/12">
+          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-12 gap-8 pb-10 border-b border-white/12">
             <div className="sm:col-span-2 md:col-span-5 space-y-4">
               <div className="flex items-center gap-3">
-                <div className="w-12 h-12 sm:w-16 sm:h-16 rounded-full overflow-hidden bg-[#F4EFE6] p-1 shrink-0 border-2 border-[#D97736]">
+                <div
+                  className="w-12 h-12 sm:w-14 sm:h-14 rounded-full overflow-hidden bg-white p-1 shrink-0 border-2"
+                  style={{ borderColor: "var(--theme-accent)" }}
+                >
                   <Image
                     src="/osieka-logo.jpg"
                     alt="Osieka Resort Logo"
-                    width={64}
-                    height={64}
+                    width={56}
+                    height={56}
                     className="w-full h-full object-contain rounded-full"
                   />
                 </div>
                 <div>
-                  <div className="font-osieka-serif text-xl sm:text-2xl font-bold tracking-wider text-[#FAF7F2]">
+                  <div className="font-osieka-serif text-xl sm:text-2xl font-bold tracking-wider text-white">
                     OSIEKA RESORT
                   </div>
-                  <div className="text-[10px] sm:text-[11px] font-bold uppercase tracking-[0.24em] text-[#E8A574]">
+                  <div
+                    className="text-[10px] font-bold uppercase tracking-[0.22em]"
+                    style={{ color: "var(--theme-accent-soft)" }}
+                  >
                     100% Solar Eco-Resort • Ogori
                   </div>
                 </div>
               </div>
-              <p className="text-[#F4EFE6]/75 text-xs sm:text-sm leading-relaxed max-w-md">
+              <p className="text-white/75 text-xs sm:text-sm leading-relaxed max-w-md">
                 An organic, 100% off-grid solar-powered sanctuary of restful lodges, soulful African &amp; Continental
                 cuisine, and warm evening gatherings under the stars.
               </p>
-              <div className="inline-flex items-center gap-2 text-[11px] sm:text-xs text-[#E8A574] bg-[#3D2516]/70 border border-[#D97736]/30 px-3 py-2 rounded-xl">
-                <ShieldCheck className="w-4 h-4 text-[#D97736] shrink-0" />
+              <div className="inline-flex items-center gap-2 text-[11px] bg-black/25 border border-white/15 px-3.5 py-2 rounded-xl text-white/90">
+                <ShieldCheck className="w-4 h-4 shrink-0" style={{ color: "var(--theme-accent-soft)" }} />
                 <span>Policy: Reservations are honoured and kept upon payment confirmation.</span>
               </div>
             </div>
 
             <div className="md:col-span-2">
-              <h4 className="font-bold mb-3 sm:mb-4 text-xs uppercase tracking-[0.2em] text-[#E8A574]">Explore</h4>
-              <ul className="space-y-2 text-xs sm:text-sm text-[#F4EFE6]/75">
-                <li>
-                  <Link href="#home" className="hover:text-[#D97736] transition-colors">
-                    Home
-                  </Link>
-                </li>
-                <li>
-                  <Link href="#about" className="hover:text-[#D97736] transition-colors">
-                    The Sanctuary
-                  </Link>
-                </li>
-                <li>
-                  <Link href="#rooms" className="hover:text-[#D97736] transition-colors">
-                    Rooms &amp; Suites
-                  </Link>
-                </li>
-                <li>
-                  <Link href="#restaurant" className="hover:text-[#D97736] transition-colors">
-                    Culinary
-                  </Link>
-                </li>
-                <li>
-                  <Link href="#gallery" className="hover:text-[#D97736] transition-colors">
-                    Gallery
-                  </Link>
-                </li>
+              <h4
+                className="font-bold mb-3 text-xs uppercase tracking-[0.2em]"
+                style={{ color: "var(--theme-accent-soft)" }}
+              >
+                Explore
+              </h4>
+              <ul className="space-y-2 text-xs sm:text-sm text-white/75">
+                {[
+                  { label: "Home", href: "#home" },
+                  { label: "The Sanctuary", href: "#about" },
+                  { label: "Rooms & Suites", href: "#rooms" },
+                  { label: "Culinary", href: "#restaurant" },
+                  { label: "Gallery", href: "#gallery" },
+                ].map((link) => (
+                  <li key={link.href}>
+                    <Link href={link.href} className="hover:text-white transition-colors">
+                      {link.label}
+                    </Link>
+                  </li>
+                ))}
               </ul>
             </div>
 
             <div className="md:col-span-3">
-              <h4 className="font-bold mb-3 sm:mb-4 text-xs uppercase tracking-[0.2em] text-[#E8A574]">Experiences</h4>
-              <ul className="space-y-2 text-xs sm:text-sm text-[#F4EFE6]/75">
+              <h4
+                className="font-bold mb-3 text-xs uppercase tracking-[0.2em]"
+                style={{ color: "var(--theme-accent-soft)" }}
+              >
+                Experiences
+              </h4>
+              <ul className="space-y-2 text-xs sm:text-sm text-white/75">
                 <li>100% Solar-Powered Suites</li>
                 <li>African &amp; Continental Dining</li>
                 <li>Outdoor Bar &amp; Weekend Bonfire</li>
-                <li>Private Retreats &amp; Banqueting</li>
+                <li>Ovia Osese &amp; Seasonal Retreats</li>
               </ul>
             </div>
 
             <div className="md:col-span-2">
-              <h4 className="font-bold mb-3 sm:mb-4 text-xs uppercase tracking-[0.2em] text-[#E8A574]">Concierge</h4>
-              <div className="space-y-1.5 sm:space-y-2 text-xs sm:text-sm text-[#F4EFE6]/75">
-                <p className="font-semibold text-[#FAF7F2]">0807 453 8555</p>
+              <h4
+                className="font-bold mb-3 text-xs uppercase tracking-[0.2em]"
+                style={{ color: "var(--theme-accent-soft)" }}
+              >
+                Concierge
+              </h4>
+              <div className="space-y-1.5 text-xs sm:text-sm text-white/75">
+                <p className="font-semibold text-white">0807 453 8555</p>
                 <p>osiekaresort@gmail.com</p>
                 <p>Ayeromi, Ogori 263103, Kogi State</p>
               </div>
             </div>
           </div>
 
-          <div className="pt-6 sm:pt-8 flex flex-col sm:flex-row items-center justify-between gap-3 text-[#F4EFE6]/55 text-xs sm:text-sm">
-            <p>&copy; {new Date().getFullYear()} Osieka Resort. All rights reserved. Designed and Licensed by <a href="https://splashtechstudios.com.ng" target="_blank" rel="noopener noreferrer" className="text-[#E8A574] hover:underline font-semibold">splashtechstudios.com.ng</a></p>
-            <Link
-              href="/crm"
-              onClick={() => {
-                if (typeof window !== "undefined") {
-                  localStorage.removeItem("hosos_active_user")
-                }
-                fetch("/api/auth/logout", { method: "POST" }).catch(() => { })
-              }}
-              aria-label="CRM Auth"
-              title="Staff Portal"
-              className="text-[#F4EFE6]/50 hover:text-[#D97736] transition-colors p-2 sm:p-2.5 rounded-full hover:bg-[#3D2516] inline-flex items-center justify-center"
-            >
-              <Home className="w-4 h-4" />
-            </Link>
+          <div className="pt-6 flex flex-col sm:flex-row items-center justify-between gap-3 text-white/60 text-xs">
+            <p>
+              &copy; {new Date().getFullYear()} Osieka Resort. All rights reserved. Designed and Licensed by{" "}
+              <a
+                href="https://splashtechstudios.com.ng"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="hover:underline font-semibold"
+                style={{ color: "var(--theme-accent-soft)" }}
+              >
+                splashtechstudios.com.ng
+              </a>
+            </p>
+            <div className="flex items-center gap-3">
+              {activeTheme.id !== "default" && (
+                <span className="text-[11px] px-2.5 py-1 rounded-full bg-white/10 text-white/85">
+                  Theme: {activeTheme.shortName}
+                </span>
+              )}
+              <Link
+                href="/crm"
+                aria-label="Staff Portal"
+                title="Staff Portal & Admin CRM"
+                className="text-white/65 hover:text-white transition-colors p-2 rounded-full hover:bg-white/10 inline-flex items-center gap-1.5 text-xs"
+              >
+                <Home className="w-4 h-4" />
+                <span className="hidden sm:inline">Staff Portal</span>
+              </Link>
+            </div>
           </div>
         </div>
       </footer>
+
+      {/* Interactive Gallery Lightbox Modal */}
+      {lightboxIndex !== null && (
+        <div
+          className="fixed inset-0 z-[100] bg-black/90 backdrop-blur-md flex items-center justify-center p-4"
+          onClick={() => setLightboxIndex(null)}
+        >
+          <button
+            type="button"
+            onClick={() => setLightboxIndex(null)}
+            aria-label="Close gallery"
+            className="absolute top-5 right-5 p-2.5 rounded-full bg-white/10 hover:bg-white/20 text-white transition"
+          >
+            <X className="w-6 h-6" />
+          </button>
+
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation()
+              setLightboxIndex((lightboxIndex - 1 + GALLERY_ITEMS.length) % GALLERY_ITEMS.length)
+            }}
+            aria-label="Previous photo"
+            className="absolute left-4 sm:left-8 p-3 rounded-full bg-white/10 hover:bg-white/25 text-white transition"
+          >
+            <ChevronLeft className="w-6 h-6" />
+          </button>
+
+          <div
+            className="relative max-w-4xl w-full flex flex-col items-center gap-4"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="relative w-full h-[65vh] sm:h-[75vh] rounded-2xl overflow-hidden shadow-2xl border border-white/15">
+              <Image
+                src={GALLERY_ITEMS[lightboxIndex].src}
+                alt={GALLERY_ITEMS[lightboxIndex].label}
+                fill
+                className="object-contain bg-black/40"
+              />
+            </div>
+            <div className="flex items-center justify-between w-full text-white px-2">
+              <div>
+                <div
+                  className="text-[11px] font-bold uppercase tracking-[0.2em]"
+                  style={{ color: "var(--theme-accent-soft)" }}
+                >
+                  {GALLERY_ITEMS[lightboxIndex].tag}
+                </div>
+                <div className="font-osieka-serif text-lg sm:text-xl font-bold">
+                  {GALLERY_ITEMS[lightboxIndex].label}
+                </div>
+              </div>
+              <span className="text-xs text-white/70 font-mono">
+                {lightboxIndex + 1} / {GALLERY_ITEMS.length}
+              </span>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation()
+              setLightboxIndex((lightboxIndex + 1) % GALLERY_ITEMS.length)
+            }}
+            aria-label="Next photo"
+            className="absolute right-4 sm:right-8 p-3 rounded-full bg-white/10 hover:bg-white/25 text-white transition"
+          >
+            <ChevronRight className="w-6 h-6" />
+          </button>
+        </div>
+      )}
 
       {/* Booking Modal */}
       <BookingModal
