@@ -5,7 +5,6 @@ import { Button } from "@/components/ui/button"
 import { CalendarDays, CheckCircle2 } from "lucide-react"
 import { SeasonalThemeDefinition, SeasonalThemeId } from "@/lib/seasonalThemes"
 import { LottieAnimation } from "@/components/LottieAnimation"
-import { SeasonalArcGreeting } from "@/components/SeasonalArcGreeting"
 
 interface SeasonalExperienceCardProps {
   theme: SeasonalThemeDefinition
@@ -179,22 +178,16 @@ export function SeasonalExperienceCard({
               </div>
             </div>
 
-            {/* Clean Real Lottie Showcase with Animated Semi-Circle Greeting Above */}
+            {/* Clean Real Lottie Animation Showcase (Mobile + Desktop) */}
             <div className="md:col-span-5 lg:col-span-4 flex flex-col items-center justify-center gap-2">
               <div
-                className="w-full rounded-2xl border px-4 pt-3 pb-5 flex flex-col items-center justify-center"
+                className="w-full rounded-2xl border p-4 sm:p-5 flex flex-col items-center justify-center gap-2"
                 style={{
                   backgroundColor: "var(--theme-bg)",
                   borderColor: "var(--theme-border)",
                 }}
               >
-                <SeasonalArcGreeting
-                  text={theme.clearGreeting}
-                  accentColor={theme.cssVars["--theme-accent"]}
-                  secondaryColor={theme.cssVars["--theme-secondary"]}
-                  width={236}
-                />
-                <div className="flex items-end justify-center gap-1 sm:gap-2 -mt-2">
+                <div className="flex items-end justify-center gap-1 sm:gap-2">
                   {content.animations.map((anim) => (
                     <LottieAnimation
                       key={anim.src}
@@ -204,6 +197,12 @@ export function SeasonalExperienceCard({
                       ariaLabel={anim.label}
                     />
                   ))}
+                </div>
+                <div
+                  className="font-osieka-serif text-sm sm:text-base font-bold tracking-wide text-center"
+                  style={{ color: "var(--theme-accent)" }}
+                >
+                  {theme.clearGreeting}!
                 </div>
               </div>
             </div>

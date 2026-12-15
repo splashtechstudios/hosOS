@@ -3,6 +3,7 @@
 import React from "react"
 import { SeasonalThemeDefinition, SeasonalThemeId } from "@/lib/seasonalThemes"
 import { LottieAnimation } from "@/components/LottieAnimation"
+import { SeasonalArcGreeting } from "@/components/SeasonalArcGreeting"
 
 interface SeasonalAmbientLayerProps {
   theme: SeasonalThemeDefinition
@@ -52,8 +53,8 @@ const HERO_CORNER_LOTTIES: Record<
 }
 
 /**
- * Pure Lottie & subtle CSS atmospheric backdrop for the hero section.
- * Zero hand-drawn SVG illustrations. Mobile stays ultra-clean; corner Lotties appear on lg+.
+ * Pure Lottie & subtle CSS atmospheric backdrop for the hero section,
+ * with sticky floating left & right animated icons topped by curved semi-circle greetings.
  */
 export function SeasonalAmbientLayer({ theme, enabled }: SeasonalAmbientLayerProps) {
   if (!enabled || theme.id === "default") return null
@@ -61,69 +62,93 @@ export function SeasonalAmbientLayer({ theme, enabled }: SeasonalAmbientLayerPro
   const corners = HERO_CORNER_LOTTIES[theme.id]
 
   return (
-    <div className="pointer-events-none absolute inset-0 overflow-hidden z-[6]" aria-hidden="true">
-      {/* Animated Lottie corner accents in the hero on desktop */}
-      <div className="hidden lg:block absolute bottom-14 left-6 opacity-90">
+    <>
+      {/* Sticky Floating Left Icon (Christmas Tree / Festival Left) with Curved Semi-Circle Greeting Above */}
+      <div
+        className="pointer-events-none hidden lg:flex fixed bottom-6 left-5 z-40 flex-col items-center select-none"
+        aria-hidden="true"
+      >
+        <div className="-mb-4">
+          <SeasonalArcGreeting
+            text={theme.clearGreeting}
+            accentColor={theme.cssVars["--theme-accent"]}
+            secondaryColor={theme.cssVars["--theme-secondary"]}
+            width={132}
+          />
+        </div>
         <LottieAnimation
           src={corners.left}
           autoplay
-          className="w-24 h-24 drop-shadow-lg"
+          className="w-20 h-20 drop-shadow-lg"
         />
       </div>
-      <div className="hidden lg:block absolute bottom-14 right-6 opacity-90">
+
+      {/* Sticky Floating Right Icon (Snowman / Festival Right) with Curved Semi-Circle Greeting Above */}
+      <div
+        className="pointer-events-none hidden lg:flex fixed bottom-20 right-5 z-40 flex-col items-center select-none"
+        aria-hidden="true"
+      >
+        <div className="-mb-4">
+          <SeasonalArcGreeting
+            text={theme.clearGreeting}
+            accentColor={theme.cssVars["--theme-accent"]}
+            secondaryColor={theme.cssVars["--theme-secondary"]}
+            width={132}
+          />
+        </div>
         <LottieAnimation
           src={corners.right}
           autoplay
-          className="w-24 h-24 drop-shadow-lg"
+          className="w-20 h-20 drop-shadow-lg"
         />
       </div>
 
-      {/* Subtle CSS Snowfall for Christmas */}
-      {theme.ambientEffect === "snow" &&
-        LIGHT_SNOW.map((f, idx) => (
-          <span
-            key={idx}
-            className="osieka-snow-dot"
-            style={{
-              left: f.left,
-              width: `${f.size}px`,
-              height: `${f.size}px`,
-              animationDelay: f.delay,
-              animationDuration: f.duration,
-            }}
-          />
-        ))}
+      {/* Hero-scoped Subtle Atmospheric Drift */}
+      <div className="pointer-events-none absolute inset-0 overflow-hidden z-[6]" aria-hidden="true">
+        {theme.ambientEffect === "snow" &&
+          LIGHT_SNOW.map((f, idx) => (
+            <span
+              key={idx}
+              className="osieka-snow-dot"
+              style={{
+                left: f.left,
+                width: `${f.size}px`,
+                height: `${f.size}px`,
+                animationDelay: f.delay,
+                animationDuration: f.duration,
+              }}
+            />
+          ))}
 
-      {/* Subtle Rising Shimmer for New Year & Ovia */}
-      {(theme.ambientEffect === "sparkle" || theme.ambientEffect === "heritage") &&
-        LIGHT_BUBBLES.map((b, idx) => (
-          <span
-            key={idx}
-            className="osieka-bubble-dot"
-            style={{
-              left: b.left,
-              width: `${b.size}px`,
-              height: `${b.size}px`,
-              animationDelay: b.delay,
-              animationDuration: b.duration,
-            }}
-          />
-        ))}
+        {(theme.ambientEffect === "sparkle" || theme.ambientEffect === "heritage") &&
+          LIGHT_BUBBLES.map((b, idx) => (
+            <span
+              key={idx}
+              className="osieka-bubble-dot"
+              style={{
+                left: b.left,
+                width: `${b.size}px`,
+                height: `${b.size}px`,
+                animationDelay: b.delay,
+                animationDuration: b.duration,
+              }}
+            />
+          ))}
 
-      {/* Soft Blossom/Petal Glow for Valentine & Easter */}
-      {(theme.ambientEffect === "petals" || theme.ambientEffect === "spring") &&
-        LIGHT_BUBBLES.map((b, idx) => (
-          <span
-            key={idx}
-            className={theme.ambientEffect === "petals" ? "osieka-petal-dot" : "osieka-spring-glow"}
-            style={{
-              left: b.left,
-              top: theme.ambientEffect === "spring" ? `${22 + idx * 16}%` : undefined,
-              animationDelay: b.delay,
-              animationDuration: b.duration,
-            }}
-          />
-        ))}
-    </div>
+        {(theme.ambientEffect === "petals" || theme.ambientEffect === "spring") &&
+          LIGHT_BUBBLES.map((b, idx) => (
+            <span
+              key={idx}
+              className={theme.ambientEffect === "petals" ? "osieka-petal-dot" : "osieka-spring-glow"}
+              style={{
+                left: b.left,
+                top: theme.ambientEffect === "spring" ? `${22 + idx * 16}%` : undefined,
+                animationDelay: b.delay,
+                animationDuration: b.duration,
+              }}
+            />
+          ))}
+      </div>
+    </>
   )
 }

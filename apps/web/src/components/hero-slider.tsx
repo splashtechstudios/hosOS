@@ -6,7 +6,6 @@ import { ChevronLeft, ChevronRight, ShieldCheck, CalendarDays, Utensils, Sparkle
 import Image from "next/image"
 import { SeasonalThemeDefinition, SEASONAL_THEMES } from "@/lib/seasonalThemes"
 import { SeasonalAmbientLayer } from "@/components/SeasonalAmbientLayer"
-import { SeasonalArcGreeting } from "@/components/SeasonalArcGreeting"
 
 interface HeroSliderProps {
   onBookNow: () => void
@@ -156,18 +155,6 @@ export function HeroSlider({
           </button>
 
           <div className="text-center text-white max-w-3xl mx-auto px-1 sm:px-4">
-            {/* Animated Semi-Circle Holiday Greeting in Hero */}
-            {activeTheme.id !== "default" && activeTheme.clearGreeting && (
-              <div className="flex justify-center -mb-2 sm:-mb-3">
-                <SeasonalArcGreeting
-                  text={activeTheme.clearGreeting}
-                  accentColor="#FFFDF9"
-                  secondaryColor={activeTheme.cssVars["--theme-accent-soft"]}
-                  width={280}
-                />
-              </div>
-            )}
-
             {/* Eyebrow Tag */}
             <div
               className="inline-flex items-center gap-2 backdrop-blur-md px-4 py-1.5 sm:px-5 sm:py-2 rounded-full text-[10px] sm:text-xs font-bold tracking-[0.14em] uppercase mb-5 shadow-lg max-w-full border"

@@ -4,7 +4,6 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Volume2, VolumeX, X, CalendarDays } from 'lucide-react';
 import { SeasonalThemeDefinition, SeasonalThemeId } from '@/lib/seasonalThemes';
 import { LottieAnimation } from '@/components/LottieAnimation';
-import { SeasonalArcGreeting } from '@/components/SeasonalArcGreeting';
 import { christmasCinematicAudio } from '@/lib/christmasCinematicAudio';
 
 interface SeasonalFloatingWidgetProps {
@@ -192,46 +191,30 @@ export function SeasonalFloatingWidget({
             </button>
           </div>
 
-          {/* Animated Semi-Circle Greeting Above Static Tree & Snowman Scene */}
+          {/* Animated Lottie Trio */}
           <div
             style={{
               backgroundColor: theme.cssVars['--theme-bg'],
               borderRadius: '14px',
-              padding: '8px 8px 12px 8px',
+              padding: '10px 8px',
               display: 'flex',
-              flexDirection: 'column',
-              alignItems: 'center',
+              alignItems: 'flex-end',
               justifyContent: 'center',
+              gap: '6px',
               marginBottom: '10px',
             }}
           >
-            <SeasonalArcGreeting
-              text={theme.clearGreeting}
-              accentColor={theme.cssVars['--theme-accent']}
-              secondaryColor={theme.cssVars['--theme-secondary']}
-              width={220}
-            />
-            <div
-              style={{
-                display: 'flex',
-                alignItems: 'flex-end',
-                justifyContent: 'center',
-                gap: '6px',
-                marginTop: '-6px',
-              }}
-            >
-              {assets.trio.map((src, idx) => (
-                <LottieAnimation
-                  key={src}
-                  src={src}
-                  autoplay
-                  style={{
-                    width: idx === 1 ? '64px' : '50px',
-                    height: idx === 1 ? '64px' : '50px',
-                  }}
-                />
-              ))}
-            </div>
+            {assets.trio.map((src, idx) => (
+              <LottieAnimation
+                key={src}
+                src={src}
+                autoplay
+                style={{
+                  width: idx === 1 ? '64px' : '50px',
+                  height: idx === 1 ? '64px' : '50px',
+                }}
+              />
+            ))}
           </div>
 
           <div
@@ -290,14 +273,14 @@ export function SeasonalFloatingWidget({
         </div>
       )}
 
-      {/* Sticky Bottom-Right Floating Emblem: Animated Semi-Circle Greeting + Animated Tree & Snowman */}
+      {/* Compact Floating Bottom-Right Dock */}
       <div
         style={{
           display: 'inline-flex',
           alignItems: 'center',
           gap: '6px',
-          padding: '6px 10px 6px 10px',
-          borderRadius: '20px',
+          padding: '5px 10px 5px 6px',
+          borderRadius: '999px',
           backgroundColor: theme.cssVars['--theme-surface'],
           border: `1px solid ${theme.cssVars['--theme-border']}`,
           boxShadow: '0 8px 24px rgba(15, 23, 42, 0.14)',
@@ -309,33 +292,31 @@ export function SeasonalFloatingWidget({
           onClick={() => setIsOpen((prev) => !prev)}
           style={{
             display: 'inline-flex',
-            flexDirection: 'column',
             alignItems: 'center',
+            gap: '6px',
             background: 'transparent',
             border: 'none',
-            padding: '0 2px',
+            padding: '2px 4px',
             cursor: 'pointer',
+            color: theme.cssVars['--theme-ink-deep'],
           }}
           title={`${theme.clearGreeting}! Click to open`}
         >
-          <SeasonalArcGreeting
-            text={theme.clearGreeting}
-            accentColor={theme.cssVars['--theme-accent']}
-            secondaryColor={theme.cssVars['--theme-secondary']}
-            width={118}
+          <LottieAnimation
+            src={assets.primaryIcon}
+            autoplay
+            style={{ width: '30px', height: '30px' }}
           />
-          <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'center', gap: '2px', marginTop: '-8px' }}>
-            <LottieAnimation
-              src={assets.trio[0]}
-              autoplay
-              style={{ width: '32px', height: '32px' }}
-            />
-            <LottieAnimation
-              src={assets.trio[1]}
-              autoplay
-              style={{ width: '36px', height: '36px' }}
-            />
-          </div>
+          <span
+            style={{
+              fontSize: '0.76rem',
+              fontWeight: 700,
+              color: theme.cssVars['--theme-accent'],
+              whiteSpace: 'nowrap',
+            }}
+          >
+            {theme.clearGreeting}!
+          </span>
         </button>
 
         {/* Cinematic Christmas Sound Toggle — STRICTLY Christmas Only */}
