@@ -30,19 +30,12 @@ export default function LoginView({ onLoginSuccess }: LoginViewProps) {
   const { showConfirm, showSuccess, showFailed, showToast } = useFeedback();
   const { activeTheme } = useCRMTheme();
   const isDevMode = process.env.NODE_ENV !== 'production';
-  const [mode, setMode] = useState<'LOGIN' | 'CREATE_ADMIN'>('LOGIN');
 
   // Login form state (only pre-filled in non-production development)
   const [email, setEmail] = useState(isDevMode ? 'admin@osiekaresort.ng' : '');
   const [password, setPassword] = useState(isDevMode ? 'Admin123!' : '');
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
-
-  // Create Admin form state
-  const [adminName, setAdminName] = useState(isDevMode ? 'Engnr Omole' : '');
-  const [adminEmail, setAdminEmail] = useState(isDevMode ? 'admin@osiekaresort.ng' : '');
-  const [adminPassword, setAdminPassword] = useState(isDevMode ? 'Admin123!' : '');
-  const [adminPin, setAdminPin] = useState(isDevMode ? '1001' : '');
 
   // Seed status state
   const [seedStatus, setSeedStatus] = useState<string | null>(null);
@@ -119,55 +112,9 @@ export default function LoginView({ onLoginSuccess }: LoginViewProps) {
       setErrorMsg(err.message || 'Login failed. Please check credentials.');
       showFailed(
         'Authentication Failed',
-        err.message || 'Incorrect password or account not found in MongoDB Atlas. No OTP is required.',
-        'Use one of the instant role accounts below or create Super Admin.'
+        err.message || 'Incorrect email or password. Please verify your staff credentials.',
+        'Contact your Super Admin if you need your staff account provisioned or reset.'
       );
-    } finally {
-      setIsLoading(false);
-    }
-  };
-
-  const handleCreateAdmin = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setIsLoading(true);
-    setErrorMsg(null);
-
-    try {
-      const res = await fetch('/api/auth/create-admin', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          name: adminName,
-          email: adminEmail,
-          password: adminPassword,
-          pinCode: adminPin,
-        }),
-      });
-
-      const data = await res.json();
-      if (!res.ok || !data.success) {
-        throw new Error(data.error || 'Failed to create Super Admin');
-      }
-
-      showSuccess(
-        'Super Admin Initialized Successfully!',
-        `${data.user.name} registered as Super Admin in MongoDB Atlas. Access granted.`,
-        `Email: ${data.user.email} • Role: OWNER • Quick PIN: ${data.user.pinCode}`
-      );
-
-      onLoginSuccess({
-        id: data.user.id,
-        name: data.user.name,
-        email: data.user.email,
-        role: 'OWNER',
-        department: 'EXECUTIVE',
-        pinCodeHash: data.user.pinCode,
-        isActive: true,
-        createdAt: new Date().toISOString(),
-      });
-    } catch (err: any) {
-      setErrorMsg(err.message || 'Could not create Admin account');
-      showFailed('Super Admin Creation Failed', err.message || 'Could not register admin in MongoDB Atlas.');
     } finally {
       setIsLoading(false);
     }
@@ -208,7 +155,6 @@ export default function LoginView({ onLoginSuccess }: LoginViewProps) {
   const handleQuickRoleFill = (acc: typeof SEEDED_ACCOUNTS[0] & { id?: string }) => {
     setEmail(acc.email);
     setPassword(acc.password);
-    setMode('LOGIN');
     // Immediate login
     setTimeout(() => {
       onLoginSuccess({
@@ -297,49 +243,16 @@ export default function LoginView({ onLoginSuccess }: LoginViewProps) {
           alignItems: 'stretch',
         }}>
           
-          {/* Left Column: Form Box */}
+          {/* Left Column: Staff Sign In Form Box */}
           <div className="ent-card" style={{ padding: isMobile ? '20px 16px' : '32px', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
             <div>
-              {/* Tab Switcher: Login vs Create Admin */}
-              <div style={{
-                display: 'flex',
-                backgroundColor: 'var(--bg-secondary)',
-                padding: '3px',
-                borderRadius: 'var(--radius-sm)',
-                marginBottom: '20px',
-              }}>
-                <button
-                  type="button"
-                  onClick={() => { setMode('LOGIN'); setErrorMsg(null); }}
-                  style={{
-                    flex: 1,
-                    padding: '8px',
-                    fontSize: '0.8rem',
-                    fontWeight: 700,
-                    borderRadius: '4px',
-                    backgroundColor: mode === 'LOGIN' ? '#FFFFFF' : 'transparent',
-                    color: mode === 'LOGIN' ? 'var(--brand-primary)' : 'var(--text-secondary)',
-                    boxShadow: mode === 'LOGIN' ? 'var(--shadow-subtle)' : 'none',
-                  }}
-                >
+              <div style={{ marginBottom: '20px' }}>
+                <h2 style={{ fontSize: '1.05rem', fontWeight: 700, color: 'var(--text-primary)', margin: 0 }}>
                   Staff Sign In
-                </button>
-                <button
-                  type="button"
-                  onClick={() => { setMode('CREATE_ADMIN'); setErrorMsg(null); }}
-                  style={{
-                    flex: 1,
-                    padding: '8px',
-                    fontSize: '0.8rem',
-                    fontWeight: 700,
-                    borderRadius: '4px',
-                    backgroundColor: mode === 'CREATE_ADMIN' ? '#FFFFFF' : 'transparent',
-                    color: mode === 'CREATE_ADMIN' ? 'var(--brand-primary)' : 'var(--text-secondary)',
-                    boxShadow: mode === 'CREATE_ADMIN' ? 'var(--shadow-subtle)' : 'none',
-                  }}
-                >
-                  Create Admin
-                </button>
+                </h2>
+                <p style={{ fontSize: '0.76rem', color: 'var(--text-muted)', margin: '4px 0 0 0' }}>
+                  Sign in with your official Osieka Resort staff credentials.
+                </p>
               </div>
 
               {errorMsg && (
@@ -361,124 +274,54 @@ export default function LoginView({ onLoginSuccess }: LoginViewProps) {
                 </div>
               )}
 
-              {/* Login Mode Form */}
-              {mode === 'LOGIN' && (
-                <form onSubmit={handleLogin} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-                  <div>
-                    <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '4px' }}>
-                      Official Staff Email Address
-                    </label>
-                    <div style={{ position: 'relative' }}>
-                      <input
-                        type="email"
-                        value={email}
-                        onChange={(e) => setEmail(e.target.value)}
-                        placeholder="e.g. admin@osiekaresort.ng"
-                        required
-                        style={{ width: '100%', paddingLeft: '34px' }}
-                      />
-                      <Mail size={15} color="var(--text-muted)" style={{ position: 'absolute', left: '10px', top: '10px' }} />
-                    </div>
-                  </div>
-
-                  <div>
-                    <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '4px' }}>
-                      Password (No OTP Required)
-                    </label>
-                    <div style={{ position: 'relative' }}>
-                      <input
-                        type="password"
-                        value={password}
-                        onChange={(e) => setPassword(e.target.value)}
-                        required
-                        style={{ width: '100%', paddingLeft: '34px' }}
-                      />
-                      <Lock size={15} color="var(--text-muted)" style={{ position: 'absolute', left: '10px', top: '10px' }} />
-                    </div>
-                    <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)', marginTop: '4px' }}>
-                      Direct instant sign-in without OTP SMS delays.
-                    </div>
-                  </div>
-
-                  <button
-                    type="submit"
-                    disabled={isLoading}
-                    className="btn-primary"
-                    style={{ width: '100%', justifyContent: 'center', padding: '10px', marginTop: '6px' }}
-                  >
-                    <span>{isLoading ? 'Authenticating...' : 'Sign In to Enterprise Portal'}</span>
-                    <ArrowRight size={15} />
-                  </button>
-                </form>
-              )}
-
-              {/* Create Admin Mode Form */}
-              {mode === 'CREATE_ADMIN' && (
-                <form onSubmit={handleCreateAdmin} style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
-                  <div>
-                    <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '4px' }}>
-                      Full Legal Name
-                    </label>
-                    <input
-                      type="text"
-                      value={adminName}
-                      onChange={(e) => setAdminName(e.target.value)}
-                      required
-                      style={{ width: '100%' }}
-                    />
-                  </div>
-
-                  <div>
-                    <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '4px' }}>
-                      Admin Email Address
-                    </label>
+              {/* Login Form */}
+              <form onSubmit={handleLogin} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+                <div>
+                  <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '4px' }}>
+                    Official Staff Email Address
+                  </label>
+                  <div style={{ position: 'relative' }}>
                     <input
                       type="email"
-                      value={adminEmail}
-                      onChange={(e) => setAdminEmail(e.target.value)}
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      placeholder="e.g. admin@osiekaresort.ng"
                       required
-                      style={{ width: '100%' }}
+                      style={{ width: '100%', paddingLeft: '34px' }}
                     />
+                    <Mail size={15} color="var(--text-muted)" style={{ position: 'absolute', left: '10px', top: '10px' }} />
                   </div>
+                </div>
 
-                  <div style={{ display: 'grid', gridTemplateColumns: '1.2fr 100px', gap: '10px' }}>
-                    <div>
-                      <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '4px' }}>
-                        Password
-                      </label>
-                      <input
-                        type="password"
-                        value={adminPassword}
-                        onChange={(e) => setAdminPassword(e.target.value)}
-                        required
-                        style={{ width: '100%' }}
-                      />
-                    </div>
-                    <div>
-                      <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '4px' }}>
-                        Quick PIN
-                      </label>
-                      <input
-                        type="text"
-                        maxLength={4}
-                        value={adminPin}
-                        onChange={(e) => setAdminPin(e.target.value)}
-                        style={{ width: '100%', textAlign: 'center', fontFamily: 'var(--font-mono)', fontWeight: 700 }}
-                      />
-                    </div>
+                <div>
+                  <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '4px' }}>
+                    Password (No OTP Required)
+                  </label>
+                  <div style={{ position: 'relative' }}>
+                    <input
+                      type="password"
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      required
+                      style={{ width: '100%', paddingLeft: '34px' }}
+                    />
+                    <Lock size={15} color="var(--text-muted)" style={{ position: 'absolute', left: '10px', top: '10px' }} />
                   </div>
+                  <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)', marginTop: '4px' }}>
+                    Direct instant sign-in without OTP SMS delays.
+                  </div>
+                </div>
 
-                  <button
-                    type="submit"
-                    disabled={isLoading}
-                    className="btn-primary"
-                    style={{ width: '100%', justifyContent: 'center', padding: '10px', marginTop: '6px' }}
-                  >
-                    <span>{isLoading ? 'Creating Super Admin...' : 'Create Super Admin & Sign In'}</span>
-                    <ShieldCheck size={16} />
-                  </button>
-                </form>
-              )}
+                <button
+                  type="submit"
+                  disabled={isLoading}
+                  className="btn-primary"
+                  style={{ width: '100%', justifyContent: 'center', padding: '10px', marginTop: '6px' }}
+                >
+                  <span>{isLoading ? 'Authenticating...' : 'Sign In to Enterprise Portal'}</span>
+                  <ArrowRight size={15} />
+                </button>
+              </form>
             </div>
 
             {/* Bottom info */}
