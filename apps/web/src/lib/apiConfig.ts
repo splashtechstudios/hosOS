@@ -3,10 +3,11 @@
  * Supports production deployed backend at https://hosos.onrender.com
  */
 
-export const API_BASE_URL = 
-  process.env.NEXT_PUBLIC_API_URL || 
-  process.env.NEXT_PUBLIC_APP_URL || 
-  'https://hosos.onrender.com';
+export const API_BASE_URL =
+  process.env.NEXT_PUBLIC_API_URL || 'https://hosos.onrender.com';
+
+export const APP_BASE_URL =
+  process.env.NEXT_PUBLIC_APP_URL || 'https://osiekaresort.com.ng';
 
 /**
  * Resolves full API endpoint path.

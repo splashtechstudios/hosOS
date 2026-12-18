@@ -87,9 +87,19 @@ export default function LoginView({ onLoginSuccess }: LoginViewProps) {
         body: JSON.stringify({ email, password }),
       });
 
-      const data = await res.json();
-      if (!res.ok || !data.success) {
-        throw new Error(data.error || 'Authentication failed');
+      let data: any = null;
+      try {
+        data = await res.json();
+      } catch {
+        throw new Error('Unable to reach the sign-in server right now. Please wait a moment and try again.');
+      }
+
+      if (!res.ok || !data?.success) {
+        const friendlyError =
+          res.status >= 500
+            ? 'Sign-in service is temporarily unavailable. Please try again in a few seconds.'
+            : data?.error || 'Invalid email or password. Please check your staff credentials.';
+        throw new Error(friendlyError);
       }
 
         showToast({
@@ -109,11 +119,15 @@ export default function LoginView({ onLoginSuccess }: LoginViewProps) {
           createdAt: new Date().toISOString(),
         });
     } catch (err: any) {
-      setErrorMsg(err.message || 'Login failed. Please check credentials.');
+      const msg =
+        err?.name === 'TypeError'
+          ? 'Connection issue while signing in. Please check your internet and try again.'
+          : err?.message || 'Unable to sign in. Please verify your credentials and try again.';
+      setErrorMsg(msg);
       showFailed(
-        'Authentication Failed',
-        err.message || 'Incorrect email or password. Please verify your staff credentials.',
-        'Contact your Super Admin if you need your staff account provisioned or reset.'
+        'Sign-In Unsuccessful',
+        msg,
+        'Need help accessing your account? Contact your Resort Administrator.'
       );
     } finally {
       setIsLoading(false);

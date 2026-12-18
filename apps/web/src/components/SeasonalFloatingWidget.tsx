@@ -72,12 +72,14 @@ export function SeasonalFloatingWidget({
 
     const triggerAutoStart = () => {
       if (userMutedRef.current || christmasCinematicAudio.isPlaying()) return;
-      const started = christmasCinematicAudio.start();
-      if (started && christmasCinematicAudio.isContextRunning()) {
-        setIsAudioPlaying(true);
-        pendingAutoplayAfterGestureRef.current = false;
+      if (christmasCinematicAudio.isContextRunning()) {
+        const started = christmasCinematicAudio.start();
+        if (started) {
+          setIsAudioPlaying(true);
+          pendingAutoplayAfterGestureRef.current = false;
+        }
       } else {
-        // Browser blocked autoplay before any gesture — start on first user interaction
+        // Avoid creating an AudioContext before a user gesture (prevents Chrome autoplay warning)
         pendingAutoplayAfterGestureRef.current = true;
       }
     };

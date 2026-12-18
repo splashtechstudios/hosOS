@@ -9,10 +9,12 @@ export async function GET(req: NextRequest) {
   try {
     const session = getSessionFromRequest(req);
     if (!session) {
-      return NextResponse.json(
-        { success: false, authenticated: false, message: 'No active session found' },
-        { status: 401 }
-      );
+      return NextResponse.json({
+        success: true,
+        authenticated: false,
+        user: null,
+        message: 'No active session found',
+      });
     }
 
     try {

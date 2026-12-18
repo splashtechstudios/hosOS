@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from 'next/server';
 const STATIC_ALLOWED_ORIGINS = new Set([
   'https://osiekaresort.com.ng',
   'https://www.osiekaresort.com.ng',
+  'https://hosos.onrender.com',
   'http://localhost:3000',
   'http://localhost:3001',
   'http://127.0.0.1:3000',

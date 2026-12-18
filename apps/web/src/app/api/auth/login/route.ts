@@ -49,7 +49,7 @@ export async function POST(req: Request) {
 
     if (!user) {
       return NextResponse.json(
-        { success: false, error: 'Account not found. Please verify your email or click "Seed Demo Roles in Atlas".' },
+        { success: false, error: 'Invalid email or password. Please check your staff credentials and try again.' },
         { status: 401 }
       );
     }
@@ -57,7 +57,7 @@ export async function POST(req: Request) {
     const isValidPassword = await comparePassword(password, user.password);
     if (!isValidPassword) {
       return NextResponse.json(
-        { success: false, error: 'Incorrect password. No OTP is required for HosOS access.' },
+        { success: false, error: 'Invalid email or password. Please check your staff credentials and try again.' },
         { status: 401 }
       );
     }
@@ -93,7 +93,10 @@ export async function POST(req: Request) {
   } catch (error: any) {
     console.error('Login error:', error);
     return NextResponse.json(
-      { success: false, error: error.message || 'Internal server authentication error' },
+      {
+        success: false,
+        error: 'Sign-in service is temporarily unavailable. Please try again shortly or contact your administrator.',
+      },
       { status: 500 }
     );
   }
