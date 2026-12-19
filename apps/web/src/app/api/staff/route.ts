@@ -1,8 +1,6 @@
 import { NextResponse } from 'next/server';
 import { connectToDatabase } from '@/lib/mongodb';
 import { User } from '@/models/User';
-import { SEEDED_ACCOUNTS } from '@/lib/seededAccounts';
-
 import { hashPassword } from '@/lib/auth';
 
 export const dynamic = 'force-dynamic';
@@ -11,39 +9,7 @@ export async function GET() {
   try {
     await connectToDatabase();
 
-    // 1. Purge obsolete demo users from mmenkopalmhotel.com
-    await User.deleteMany({
-      $or: [
-        { email: { $regex: /mmenkopalmhotel\.com$/i } },
-        { email: { $in: [
-          'accountant@mmenkopalmhotel.com',
-          'manager@mmenkopalmhotel.com',
-          'andrew.frontdesk@mmenkopalmhotel.com',
-          'joy.frontdesk@mmenkopalmhotel.com',
-          'admin@mmenkopalmhotel.com',
-          'owner@mmenkopalmhotel.com'
-        ] } }
-      ]
-    });
-
-    // 2. Ensure authentic Osieka Resort accounts are present
-    for (const acc of SEEDED_ACCOUNTS) {
-      const existing = await User.findOne({ email: acc.email.toLowerCase().trim() });
-      if (!existing) {
-        const hashedPassword = await hashPassword(acc.password);
-        await User.create({
-          ...acc,
-          email: acc.email.toLowerCase().trim(),
-          password: hashedPassword,
-          isActive: true,
-          createdAt: new Date(),
-        });
-      }
-    }
-
-    const users = await User.find({
-      email: { $not: { $regex: /mmenkopalmhotel\.com$/i } }
-    }).sort({ createdAt: 1 });
+    const users = await User.find().sort({ createdAt: 1 });
 
     return NextResponse.json({
       success: true,
@@ -65,16 +31,15 @@ export async function GET() {
       })),
     });
   } catch (error: any) {
-    console.warn('MongoDB query failed, returning authentic seeded staff:', error.message);
-    return NextResponse.json({
-      success: true,
-      staff: SEEDED_ACCOUNTS.map((a, i) => ({
-        id: `staff-${i + 1}`,
-        ...a,
-        isActive: true,
-        createdAt: new Date().toISOString(),
-      })),
-    });
+    console.error('MongoDB query failed in /api/staff:', error.message);
+    return NextResponse.json(
+      {
+        success: false,
+        error: 'Unable to load staff records from database.',
+        staff: [],
+      },
+      { status: 500 }
+    );
   }
 }
 

@@ -121,11 +121,6 @@ const INITIAL_DEMO_SHEETS = [
 export async function GET(req: NextRequest) {
   try {
     await connectToDatabase();
-    
-    // Purge obsolete demo sheets so operations start from point zero
-    await DailyOperationSheet.deleteMany({
-      sheetId: { $in: ['SHEET-2026-10-22', 'SHEET-2026-10-23'] }
-    });
 
     const sheets = await DailyOperationSheet.find().sort({ date: -1 }).limit(30);
 
@@ -150,7 +145,7 @@ export async function GET(req: NextRequest) {
     });
   } catch (err: any) {
     console.error('Error fetching operational sheets:', err);
-    return NextResponse.json({ success: false, error: err.message, sheets: INITIAL_DEMO_SHEETS }, { status: 500 });
+    return NextResponse.json({ success: false, error: err.message, sheets: [] }, { status: 500 });
   }
 }
 

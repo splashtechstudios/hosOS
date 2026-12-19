@@ -735,39 +735,6 @@ const INITIAL_DYNAMIC_MENU: IDynamicMenuItem[] = [
 export async function GET() {
   try {
     await connectToDatabase();
-    
-    const count = await DynamicMenuItem.countDocuments();
-    if (count === 0) {
-      for (const item of INITIAL_DYNAMIC_MENU) {
-        await DynamicMenuItem.create(item);
-      }
-    } else {
-      // Synchronize database: Food items (Swallow, Soups, Rice, Proteins, Pasta) have NO fixed prices (0)
-      await DynamicMenuItem.updateMany(
-        { category: { $ne: 'Bar' } },
-        {
-          $set: {
-            suggestedPrice: 0,
-            priceFloor: 0,
-            dailyPriceSnapshot: 0,
-            pricingType: 'OPEN_MARKET_PRICE',
-            description: '',
-          },
-        }
-      );
-      // Remove descriptions from all items as requested
-      await DynamicMenuItem.updateMany({}, { $set: { description: '' } });
-
-      // Synchronize exact names from INITIAL_DYNAMIC_MENU
-      for (const item of INITIAL_DYNAMIC_MENU) {
-        await DynamicMenuItem.updateOne(
-          { itemId: item.itemId },
-          { $set: { name: item.name, category: item.category, description: '' } }
-        );
-      }
-      // Remove any unwanted extras
-      await DynamicMenuItem.deleteOne({ itemId: 'dyn-1' });
-    }
 
     const items = await DynamicMenuItem.find().sort({ category: 1, name: 1 });
 
@@ -778,10 +745,10 @@ export async function GET() {
         name: it.name,
         category: it.category,
         pricingType: it.pricingType,
-        suggestedPrice: it.category === 'Bar' ? it.suggestedPrice : 0,
-        priceFloor: it.category === 'Bar' ? it.priceFloor : 0,
-        dailyPriceSnapshot: it.category === 'Bar' ? it.dailyPriceSnapshot : 0,
-        description: '',
+        suggestedPrice: it.suggestedPrice ?? 0,
+        priceFloor: it.priceFloor ?? 0,
+        dailyPriceSnapshot: it.dailyPriceSnapshot ?? 0,
+        description: it.description || '',
         imageUrl: it.imageUrl || getItemImageUrl(it.itemId, it.name, it.category),
         addedBy: it.addedBy,
         isAvailable: it.isAvailable,
@@ -789,15 +756,14 @@ export async function GET() {
     });
   } catch (err: any) {
     console.error('Error fetching menu items:', err);
-    return NextResponse.json({
-      success: false,
-      items: INITIAL_DYNAMIC_MENU.map((it) => ({
-        ...it,
-        id: it.itemId,
-        imageUrl: it.imageUrl || getItemImageUrl(it.itemId, it.name, it.category),
-      })),
-      error: err.message,
-    }, { status: 500 });
+    return NextResponse.json(
+      {
+        success: false,
+        items: [],
+        error: err.message,
+      },
+      { status: 500 }
+    );
   }
 }
 

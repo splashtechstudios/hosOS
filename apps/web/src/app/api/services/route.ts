@@ -143,13 +143,6 @@ export async function GET() {
   try {
     await connectToDatabase();
 
-    const count = await ServiceItem.countDocuments();
-    if (count === 0) {
-      for (const item of INITIAL_SERVICES) {
-        await ServiceItem.create(item);
-      }
-    }
-
     const services = await ServiceItem.find().sort({ group: 1, name: 1 });
 
     const distinctGroups = Array.from(
@@ -179,19 +172,15 @@ export async function GET() {
     });
   } catch (err: any) {
     console.error('Error in GET /api/services:', err);
-    return NextResponse.json({
-      success: false,
-      services: INITIAL_SERVICES.map((s) => ({
-        ...s,
-        id: s.serviceId,
-        status: s.status || 'AVAILABLE',
-        amenities: s.amenities || [],
-        currentEvent: null,
-        bookingHistory: [],
-      })),
-      groups: Array.from(new Set([...CANONICAL_GROUPS, 'Laundry & Ancillary Services'])),
-      error: err.message,
-    });
+    return NextResponse.json(
+      {
+        success: false,
+        services: [],
+        groups: CANONICAL_GROUPS,
+        error: err.message,
+      },
+      { status: 500 }
+    );
   }
 }
 

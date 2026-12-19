@@ -1,7 +1,6 @@
 import { NextResponse } from 'next/server';
 import { connectToDatabase } from '@/lib/mongodb';
 import { User } from '@/models/User';
-import { SEEDED_ACCOUNTS } from '@/lib/seededAccounts';
 import { comparePassword, signJwt, setAuthCookieResponse } from '@/lib/auth';
 
 export async function POST(req: Request) {
@@ -28,23 +27,11 @@ export async function POST(req: Request) {
       await connectToDatabase();
       user = await User.findOne({ email: email.toLowerCase().trim() });
     } catch (dbErr) {
-      console.warn('MongoDB query failed, falling back to local registry:', dbErr);
-    }
-
-    // Fallback if DB is empty or user is among seeded accounts
-    if (!user) {
-      const seeded = SEEDED_ACCOUNTS.find(
-        (a) => a.email.toLowerCase() === email.toLowerCase().trim()
+      console.error('MongoDB connection failed during login:', dbErr);
+      return NextResponse.json(
+        { success: false, error: 'Unable to reach the authentication database. Please try again in a moment.' },
+        { status: 503 }
       );
-      if (seeded) {
-        const isMatch = await comparePassword(password, seeded.password);
-        if (isMatch) {
-          user = {
-            _id: `seeded-${seeded.role.toLowerCase()}`,
-            ...seeded,
-          };
-        }
-      }
     }
 
     if (!user) {

@@ -3,7 +3,6 @@ import { connectToDatabase } from '@/lib/mongodb';
 import { Room as RoomModel } from '@/models/Room';
 import { AuditLog } from '@/models/AuditLog';
 import {
-  INITIAL_ROOMS,
   HOSOS_ROOM_TIERS,
   STANDARD_ROOM_AMENITIES,
   STANDARD_ROOM_DESCRIPTION,
@@ -20,8 +19,8 @@ declare global {
 }
 
 function getFallbackRoomsStore(): Room[] {
-  if (!globalThis.__hososRoomsStore || globalThis.__hososRoomsStore.length === 0) {
-    globalThis.__hososRoomsStore = [...INITIAL_ROOMS];
+  if (!globalThis.__hososRoomsStore) {
+    globalThis.__hososRoomsStore = [];
   }
   return globalThis.__hososRoomsStore;
 }
@@ -36,41 +35,7 @@ function extractBlockFromRoomNumber(roomNumber: string, explicitBlock?: string):
 export async function GET() {
   try {
     await connectToDatabase();
-    let dbRooms = await RoomModel.find().sort({ roomNumber: 1 });
-
-    // Auto-migrate legacy 101/102/201 rooms or seed if empty so Osieka Block A1..C4 rooms are active
-    const hasBlockRooms = dbRooms.some((r: any) => /^Block\s+[A-C]/i.test(r.roomNumber));
-    if (!dbRooms || dbRooms.length === 0 || !hasBlockRooms) {
-      if (dbRooms && dbRooms.length > 0 && !hasBlockRooms) {
-        await RoomModel.deleteMany({ roomNumber: { $in: ['101', '102', '201', '202', '203', '204', '301'] } });
-      }
-      for (const r of INITIAL_ROOMS) {
-        await RoomModel.findOneAndUpdate(
-          { roomNumber: r.roomNumber },
-          {
-            $setOnInsert: {
-              roomNumber: r.roomNumber,
-              blockName: r.blockName || extractBlockFromRoomNumber(r.roomNumber),
-              roomTypeName: r.roomTypeName,
-              description: r.description,
-              customName: r.customName || r.roomTypeName,
-              colorTag: r.colorTag,
-              colorBg: r.colorBg,
-              floor: r.floor,
-              rackRatePerNight: r.rackRatePerNight,
-              status: r.status,
-              currentGuestName: r.currentGuestName,
-              currentFolioId: r.currentFolioId,
-              lastCleanedAt: r.lastCleanedAt,
-              lastCleanedByStaffName: r.lastCleanedByStaffName,
-              amenities: r.amenities,
-            },
-          },
-          { upsert: true, new: true }
-        );
-      }
-      dbRooms = await RoomModel.find().sort({ roomNumber: 1 });
-    }
+    const dbRooms = await RoomModel.find().sort({ roomNumber: 1 });
 
     const formattedRooms: Room[] = dbRooms.map((r: any) => {
       const isVip = /vip/i.test(r.roomTypeName || '') || /vip/i.test(r.customName || '');
@@ -108,12 +73,15 @@ export async function GET() {
       rooms: formattedRooms,
     });
   } catch (error: any) {
-    console.warn('MongoDB query failed in /api/rooms, serving live fallback store:', error.message);
-    return NextResponse.json({
-      success: true,
-      fallback: true,
-      rooms: getFallbackRoomsStore(),
-    });
+    console.error('MongoDB query failed in /api/rooms:', error.message);
+    return NextResponse.json(
+      {
+        success: false,
+        error: 'Unable to load rooms from database.',
+        rooms: [],
+      },
+      { status: 500 }
+    );
   }
 }
 
