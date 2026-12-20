@@ -4,6 +4,7 @@ import { Reservation, IReservation } from '@/models/Reservation';
 import { AuditLog } from '@/models/AuditLog';
 import { EmailSubscriber } from '@/models/MessageBoard';
 import { upsertSubscriberInFallbackStore } from '@/lib/messageStore';
+import { getSessionFromRequest } from '@/lib/auth';
 
 export const dynamic = 'force-dynamic';
 
@@ -461,5 +462,56 @@ export async function PATCH(req: NextRequest) {
       fallback: true,
       message: 'Follow-up / payment status updated in live store.',
     });
+  }
+}
+
+export async function DELETE(req: NextRequest) {
+  try {
+    const session = getSessionFromRequest(req);
+    const { searchParams } = new URL(req.url);
+    const id = searchParams.get('id');
+    const reservationNumber = searchParams.get('reservationNumber');
+    const role = (session?.role || searchParams.get('role') || '').toUpperCase();
+
+    if (role !== 'SUPERADMIN' && role !== 'OWNER' && role !== 'ADMIN') {
+      return NextResponse.json(
+        { success: false, error: 'Unauthorized: Only Superadmin/Admin can delete reservations.' },
+        { status: 403 }
+      );
+    }
+
+    if (!id && !reservationNumber) {
+      return NextResponse.json(
+        { success: false, error: 'Reservation id or reservationNumber is required.' },
+        { status: 400 }
+      );
+    }
+
+    const store = getFallbackStore();
+    globalThis.__hososReservationsStore = store.filter(
+      (r: any) => String(r._id) !== id && r.reservationNumber !== reservationNumber
+    );
+
+    await connectToDatabase();
+    let deleted = null;
+    if (id) {
+      try {
+        deleted = await Reservation.findByIdAndDelete(id);
+      } catch (_) {}
+    }
+    if (!deleted && reservationNumber) {
+      deleted = await Reservation.findOneAndDelete({ reservationNumber });
+    }
+
+    if (!deleted) {
+      return NextResponse.json({ success: false, error: 'Reservation not found.' }, { status: 404 });
+    }
+
+    return NextResponse.json({
+      success: true,
+      message: `Reservation #${deleted.reservationNumber} deleted.`,
+    });
+  } catch (error: any) {
+    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
   }
 }

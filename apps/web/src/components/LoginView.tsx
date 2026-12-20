@@ -1,23 +1,14 @@
 'use client';
 
 import React, { useState } from 'react';
-import { 
-  Building2, 
-  Lock, 
-  Mail, 
-  KeyRound, 
-  UserPlus, 
-  ShieldCheck, 
-  ArrowRight, 
+import {
+  Lock,
+  Mail,
+  ArrowRight,
   AlertCircle,
-  CheckCircle2,
-  Database,
-  Sparkles,
-  Users
 } from 'lucide-react';
 import { StaffUser, UserRole } from '@hosos/types';
 import { useFeedback } from '@/context/FeedbackContext';
-import { SEEDED_ACCOUNTS } from '@/lib/seededAccounts';
 import { ENTERPRISE_ORG } from '@/lib/mockData';
 import { useCRMTheme } from '@/components/CRMThemeProvider';
 import { LottieAnimation } from '@/components/LottieAnimation';
@@ -27,19 +18,13 @@ interface LoginViewProps {
 }
 
 export default function LoginView({ onLoginSuccess }: LoginViewProps) {
-  const { showConfirm, showSuccess, showFailed, showToast } = useFeedback();
+  const { showFailed, showToast } = useFeedback();
   const { activeTheme } = useCRMTheme();
-  const isDevMode = process.env.NODE_ENV !== 'production';
 
-  // Login form state (only pre-filled in non-production development)
-  const [email, setEmail] = useState(isDevMode ? 'admin@osiekaresort.ng' : '');
-  const [password, setPassword] = useState(isDevMode ? 'Admin123!' : '');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
-
-  // Seed status state
-  const [seedStatus, setSeedStatus] = useState<string | null>(null);
-  const [liveAccounts, setLiveAccounts] = useState<any[]>(SEEDED_ACCOUNTS);
   const [isMobile, setIsMobile] = useState(false);
 
   React.useEffect(() => {
@@ -47,32 +32,6 @@ export default function LoginView({ onLoginSuccess }: LoginViewProps) {
     handleResize();
     window.addEventListener('resize', handleResize);
     return () => window.removeEventListener('resize', handleResize);
-  }, []);
-
-  // Synchronize live staff from MongoDB Atlas API (filtering out any obsolete demo accounts)
-  React.useEffect(() => {
-    fetch('/api/staff')
-      .then(res => res.json())
-      .then(data => {
-        if (data.success && data.staff && data.staff.length > 0) {
-          const authenticStaff = data.staff.filter((s: any) => !s.email?.toLowerCase().includes('mmenkopalmhotel.com'));
-          const listToUse = authenticStaff.length > 0 ? authenticStaff : SEEDED_ACCOUNTS;
-          const merged = listToUse.map((s: any) => {
-            const seedMatch = SEEDED_ACCOUNTS.find(a => a.email.toLowerCase() === s.email.toLowerCase());
-            return {
-              id: s.id,
-              name: s.name || 'Staff User',
-              email: s.email,
-              password: seedMatch?.password || (s.role === 'SUPERADMIN' ? 'Admin123!' : s.role === 'MANAGER' ? 'Manager123!' : 'Account123!'),
-              role: s.role || 'FRONT_DESK',
-              department: s.department || 'OPERATIONS',
-              pinCode: s.pinCode || seedMatch?.pinCode || '1001',
-            };
-          });
-          setLiveAccounts(merged);
-        }
-      })
-      .catch(() => {});
   }, []);
 
   const handleLogin = async (e?: React.FormEvent) => {
@@ -102,22 +61,22 @@ export default function LoginView({ onLoginSuccess }: LoginViewProps) {
         throw new Error(friendlyError);
       }
 
-        showToast({
-          type: 'success',
-          title: 'Authenticated Successfully',
-          message: `Signed in as ${data.user.name} (${data.user.role.replace(/_/g, ' ')}).`
-        });
+      showToast({
+        type: 'success',
+        title: 'Authenticated Successfully',
+        message: `Signed in as ${data.user.name} (${data.user.role.replace(/_/g, ' ')}).`,
+      });
 
-        onLoginSuccess({
-          id: data.user.id,
-          name: data.user.name,
-          email: data.user.email,
-          role: data.user.role as UserRole,
-          department: data.user.department as any,
-          pinCodeHash: data.user.pinCode,
-          isActive: true,
-          createdAt: new Date().toISOString(),
-        });
+      onLoginSuccess({
+        id: data.user.id,
+        name: data.user.name,
+        email: data.user.email,
+        role: data.user.role as UserRole,
+        department: data.user.department as any,
+        pinCodeHash: data.user.pinCode,
+        isActive: true,
+        createdAt: new Date().toISOString(),
+      });
     } catch (err: any) {
       const msg =
         err?.name === 'TypeError'
@@ -134,56 +93,6 @@ export default function LoginView({ onLoginSuccess }: LoginViewProps) {
     }
   };
 
-  const handleSeedAllRoles = () => {
-    showConfirm(
-      'Confirm MongoDB Atlas Role Seeding',
-      'Seed all 11 default resort roles into MongoDB Atlas? This will update passwords and enable 1-click login for all staff.',
-      async () => {
-        setSeedStatus('Seeding roles into MongoDB Atlas...');
-        try {
-          const res = await fetch('/api/auth/seed', { method: 'POST' });
-          const data = await res.json();
-          if (data.success) {
-            setSeedStatus(`✓ Successfully seeded ${data.users.length} staff roles into MongoDB Atlas!`);
-            showSuccess(
-              'Roles Seeded Successfully!',
-              `Seeded ${data.users.length} staff roles into MongoDB Atlas cluster.`,
-              'All 11 accounts are active and can sign in without OTP.'
-            );
-          } else {
-            setSeedStatus(`⚠️ Seed error: ${data.error}`);
-            showFailed('Database Seed Failed', data.error);
-          }
-        } catch (err: any) {
-          setSeedStatus(`⚠️ Connection error: ${err.message}`);
-          showFailed('MongoDB Connection Error', err.message);
-        }
-      },
-      {
-        confirmText: 'Seed Database Now',
-        variant: 'primary'
-      }
-    );
-  };
-
-  const handleQuickRoleFill = (acc: typeof SEEDED_ACCOUNTS[0] & { id?: string }) => {
-    setEmail(acc.email);
-    setPassword(acc.password);
-    // Immediate login
-    setTimeout(() => {
-      onLoginSuccess({
-        id: acc.id || `staff-${acc.role.toLowerCase()}`,
-        name: acc.name,
-        email: acc.email,
-        role: acc.role as UserRole,
-        department: acc.department as any,
-        pinCodeHash: acc.pinCode,
-        isActive: true,
-        createdAt: new Date().toISOString(),
-      });
-    }, 100);
-  };
-
   return (
     <div style={{
       minHeight: '100vh',
@@ -194,10 +103,7 @@ export default function LoginView({ onLoginSuccess }: LoginViewProps) {
       alignItems: 'center',
       padding: isMobile ? '20px 12px' : '40px 20px',
     }}>
-      
-      {/* Container Card */}
-      <div style={{ width: '100%', maxWidth: isDevMode ? '980px' : '460px', display: 'flex', flexDirection: 'column', gap: '20px' }}>
-        
+      <div style={{ width: '100%', maxWidth: '460px', display: 'flex', flexDirection: 'column', gap: '20px' }}>
         {/* Brand Header */}
         <div style={{ textAlign: 'center', padding: '4px 0' }}>
           <div style={{
@@ -249,192 +155,94 @@ export default function LoginView({ onLoginSuccess }: LoginViewProps) {
           </p>
         </div>
 
-        {/* Main Grid: Login Box (+ Seed Accounts Grid in Dev Mode Only) */}
-        <div style={{
-          display: 'grid',
-          gridTemplateColumns: isMobile || !isDevMode ? '1fr' : '1fr 1.3fr',
-          gap: isMobile ? '16px' : '20px',
-          alignItems: 'stretch',
-        }}>
-          
-          {/* Left Column: Staff Sign In Form Box */}
-          <div className="ent-card" style={{ padding: isMobile ? '20px 16px' : '32px', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
-            <div>
-              <div style={{ marginBottom: '20px' }}>
-                <h2 style={{ fontSize: '1.05rem', fontWeight: 700, color: 'var(--text-primary)', margin: 0 }}>
-                  Staff Sign In
-                </h2>
-                <p style={{ fontSize: '0.76rem', color: 'var(--text-muted)', margin: '4px 0 0 0' }}>
-                  Sign in with your official Osieka Resort staff credentials.
-                </p>
-              </div>
-
-              {errorMsg && (
-                <div style={{
-                  padding: '10px 14px',
-                  backgroundColor: 'var(--rose-bg)',
-                  border: '1px solid var(--rose-border)',
-                  borderRadius: 'var(--radius-sm)',
-                  color: 'var(--rose-primary)',
-                  fontSize: '0.8rem',
-                  fontWeight: 600,
-                  marginBottom: '16px',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '8px',
-                }}>
-                  <AlertCircle size={15} />
-                  <span>{errorMsg}</span>
-                </div>
-              )}
-
-              {/* Login Form */}
-              <form onSubmit={handleLogin} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-                <div>
-                  <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '4px' }}>
-                    Official Staff Email Address
-                  </label>
-                  <div style={{ position: 'relative' }}>
-                    <input
-                      type="email"
-                      value={email}
-                      onChange={(e) => setEmail(e.target.value)}
-                      placeholder="e.g. admin@osiekaresort.ng"
-                      required
-                      style={{ width: '100%', paddingLeft: '34px' }}
-                    />
-                    <Mail size={15} color="var(--text-muted)" style={{ position: 'absolute', left: '10px', top: '10px' }} />
-                  </div>
-                </div>
-
-                <div>
-                  <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '4px' }}>
-                    Password (No OTP Required)
-                  </label>
-                  <div style={{ position: 'relative' }}>
-                    <input
-                      type="password"
-                      value={password}
-                      onChange={(e) => setPassword(e.target.value)}
-                      required
-                      style={{ width: '100%', paddingLeft: '34px' }}
-                    />
-                    <Lock size={15} color="var(--text-muted)" style={{ position: 'absolute', left: '10px', top: '10px' }} />
-                  </div>
-                  <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)', marginTop: '4px' }}>
-                    Direct instant sign-in without OTP SMS delays.
-                  </div>
-                </div>
-
-                <button
-                  type="submit"
-                  disabled={isLoading}
-                  className="btn-primary"
-                  style={{ width: '100%', justifyContent: 'center', padding: '10px', marginTop: '6px' }}
-                >
-                  <span>{isLoading ? 'Authenticating...' : 'Sign In to Enterprise Portal'}</span>
-                  <ArrowRight size={15} />
-                </button>
-              </form>
+        {/* Staff Sign In Card */}
+        <div className="ent-card" style={{ padding: isMobile ? '20px 16px' : '32px', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
+          <div>
+            <div style={{ marginBottom: '20px' }}>
+              <h2 style={{ fontSize: '1.05rem', fontWeight: 700, color: 'var(--text-primary)', margin: 0 }}>
+                Staff Sign In
+              </h2>
+              <p style={{ fontSize: '0.76rem', color: 'var(--text-muted)', margin: '4px 0 0 0' }}>
+                Sign in with your official Osieka Resort staff credentials.
+              </p>
             </div>
 
-            {/* Bottom info */}
-            <div style={{ marginTop: '20px', paddingTop: '16px', borderTop: '1px solid var(--border-color)', fontSize: '0.75rem', color: 'var(--text-muted)', textAlign: 'center' }}>
-              HosOS Encrypted Staff Authentication
-            </div>
-          </div>
-
-          {/* Right Column: Pre-Seeded Staff Role Accounts (Development Mode Only) */}
-          {isDevMode && (
-          <div className="ent-card" style={{ padding: '24px', display: 'flex', flexDirection: 'column' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
-              <div>
-                <h3 style={{ fontSize: '1rem', fontWeight: 700, color: 'var(--text-primary)' }}>
-                  Seeded Role Accounts (Instant 1-Click Login)
-                </h3>
-                <p style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
-                  Click any staff role below to sign in instantly with their verified credentials:
-                </p>
-              </div>
-
-              <button
-                type="button"
-                onClick={handleSeedAllRoles}
-                className="btn-secondary"
-                style={{ fontSize: '0.75rem', padding: '5px 10px', gap: '4px' }}
-                title="Sync and seed all 11 roles to MongoDB Atlas"
-              >
-                <Database size={13} color="var(--emerald-primary)" />
-                <span>Seed Atlas DB</span>
-              </button>
-            </div>
-
-            {seedStatus && (
+            {errorMsg && (
               <div style={{
-                padding: '8px 12px',
-                backgroundColor: 'var(--brand-bg)',
-                border: '1px solid var(--brand-border)',
+                padding: '10px 14px',
+                backgroundColor: 'var(--rose-bg)',
+                border: '1px solid var(--rose-border)',
                 borderRadius: 'var(--radius-sm)',
-                fontSize: '0.75rem',
-                color: 'var(--brand-primary)',
+                color: 'var(--rose-primary)',
+                fontSize: '0.8rem',
                 fontWeight: 600,
-                marginBottom: '10px',
+                marginBottom: '16px',
+                display: 'flex',
+                alignItems: 'center',
+                gap: '8px',
               }}>
-                {seedStatus}
+                <AlertCircle size={15} />
+                <span>{errorMsg}</span>
               </div>
             )}
 
-            {/* Scrollable Role Grid */}
-            <div style={{
-              flex: 1,
-              overflowY: 'auto',
-              maxHeight: '440px',
-              display: 'flex',
-              flexDirection: 'column',
-              gap: '6px',
-              paddingRight: '4px',
-            }}>
-              {liveAccounts.map((acc) => (
-                <div
-                  key={acc.email}
-                  onClick={() => handleQuickRoleFill(acc)}
-                  className="ent-card-interactive"
-                  style={{
-                    padding: '10px 12px',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    cursor: 'pointer',
-                  }}
-                >
-                  <div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                      <span style={{ fontSize: '0.825rem', fontWeight: 700, color: 'var(--text-primary)' }}>
-                        {acc.name}
-                      </span>
-                      <span className="badge badge-purple" style={{ fontSize: '0.625rem' }}>
-                        {acc.role ? acc.role.replace(/_/g, ' ') : 'STAFF'}
-                      </span>
-                    </div>
-                    <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)', fontFamily: 'var(--font-mono)' }}>
-                      {acc.email} • Pass: <strong>{acc.password}</strong> • PIN: <strong>{acc.pinCode}</strong>
-                    </div>
-                  </div>
-
-                  <span style={{ fontSize: '0.75rem', color: 'var(--brand-primary)', fontWeight: 700, whiteSpace: 'nowrap' }}>
-                    Login →
-                  </span>
+            <form onSubmit={handleLogin} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+              <div>
+                <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '4px' }}>
+                  Official Staff Email Address
+                </label>
+                <div style={{ position: 'relative' }}>
+                  <input
+                    type="email"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    placeholder="e.g. staff@osiekaresort.ng"
+                    required
+                    autoComplete="email"
+                    style={{ width: '100%', paddingLeft: '34px' }}
+                  />
+                  <Mail size={15} color="var(--text-muted)" style={{ position: 'absolute', left: '10px', top: '10px' }} />
                 </div>
-              ))}
-            </div>
+              </div>
 
+              <div>
+                <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '4px' }}>
+                  Password (No OTP Required)
+                </label>
+                <div style={{ position: 'relative' }}>
+                  <input
+                    type="password"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder="Enter your password"
+                    required
+                    autoComplete="current-password"
+                    style={{ width: '100%', paddingLeft: '34px' }}
+                  />
+                  <Lock size={15} color="var(--text-muted)" style={{ position: 'absolute', left: '10px', top: '10px' }} />
+                </div>
+                <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)', marginTop: '4px' }}>
+                  Direct instant sign-in without OTP SMS delays.
+                </div>
+              </div>
+
+              <button
+                type="submit"
+                disabled={isLoading}
+                className="btn-primary"
+                style={{ width: '100%', justifyContent: 'center', padding: '10px', marginTop: '6px' }}
+              >
+                <span>{isLoading ? 'Authenticating...' : 'Sign In to Enterprise Portal'}</span>
+                <ArrowRight size={15} />
+              </button>
+            </form>
           </div>
-          )}
 
+          <div style={{ marginTop: '20px', paddingTop: '16px', borderTop: '1px solid var(--border-color)', fontSize: '0.75rem', color: 'var(--text-muted)', textAlign: 'center' }}>
+            HosOS Encrypted Staff Authentication
+          </div>
         </div>
-
       </div>
-
     </div>
   );
 }

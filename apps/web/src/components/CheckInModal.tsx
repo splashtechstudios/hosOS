@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { StaffUser, Room, PaymentMethod, SplitPaymentDetail } from '@hosos/types';
 import { useFeedback } from '@/context/FeedbackContext';
 import PaymentMethodSelector from './PaymentMethodSelector';
@@ -36,13 +36,13 @@ export default function CheckInModal({
 }: CheckInModalProps) {
   const { showConfirm, showSuccess, showFailed } = useFeedback();
 
-  const [guestName, setGuestName] = useState('Chief Emeka Nwosu');
-  const [guestPhone, setGuestPhone] = useState('+234 803 555 0192');
-  const [guestEmail, setGuestEmail] = useState('emeka.nwosu@danfoss-energy.ng');
-  const [nin, setNin] = useState('29481920491');
-  const [nightsCount, setNightsCount] = useState(2);
-  const [ratePerNight, setRatePerNight] = useState(room.rackRatePerNight || 65000);
-  const [advancePayment, setAdvancePayment] = useState(ratePerNight);
+  const [guestName, setGuestName] = useState('');
+  const [guestPhone, setGuestPhone] = useState('');
+  const [guestEmail, setGuestEmail] = useState('');
+  const [nin, setNin] = useState('');
+  const [nightsCount, setNightsCount] = useState(1);
+  const ratePerNight = Number(room.rackRatePerNight) || 0;
+  const [advancePayment, setAdvancePayment] = useState(0);
   const [paymentSelection, setPaymentSelection] = useState<{
     method: PaymentMethod;
     reference: string;
@@ -53,8 +53,20 @@ export default function CheckInModal({
     reference: '',
     isValid: true,
   });
-  const [keycardNumber, setKeycardNumber] = useState(`KC-${room.roomNumber}-A`);
+  const [keycardNumber, setKeycardNumber] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  useEffect(() => {
+    if (isOpen) {
+      setGuestName('');
+      setGuestPhone('');
+      setGuestEmail('');
+      setNin('');
+      setNightsCount(1);
+      setAdvancePayment(0);
+      setKeycardNumber('');
+    }
+  }, [isOpen, room.roomNumber]);
 
   if (!isOpen) return null;
 
@@ -114,7 +126,7 @@ export default function CheckInModal({
             showSuccess(
               'Guest Checked In Successfully!',
               data.message,
-              `Folio #${data.folio?.folioNumber || 'FOL-OPEN'} activated | Assigned Keycard: ${keycardNumber} | Welcome SMS dispatched to ${guestPhone} with Wi-Fi login credentials.`
+              `Folio #${data.folio?.folioNumber || 'FOL-OPEN'} activated | Assigned Keycard: ${keycardNumber.trim() || `KC-${room.roomNumber}`} | Welcome SMS dispatched to ${guestPhone}.`
             );
           } else {
             showFailed('Check-In Failed', data.error || 'Server error occurred during check-in.');
@@ -192,6 +204,7 @@ export default function CheckInModal({
                 <input
                   type="text"
                   required
+                  placeholder="e.g. Chief Emeka Nwosu"
                   value={guestName}
                   onChange={(e) => setGuestName(e.target.value)}
                   style={{ width: '100%', fontSize: '0.85rem' }}
@@ -206,6 +219,7 @@ export default function CheckInModal({
               <input
                 type="tel"
                 required
+                placeholder="e.g. +234 803 000 0000"
                 value={guestPhone}
                 onChange={(e) => setGuestPhone(e.target.value)}
                 style={{ width: '100%', fontSize: '0.85rem' }}
@@ -220,6 +234,7 @@ export default function CheckInModal({
               </label>
               <input
                 type="email"
+                placeholder="guest@email.com (optional)"
                 value={guestEmail}
                 onChange={(e) => setGuestEmail(e.target.value)}
                 style={{ width: '100%', fontSize: '0.85rem' }}
@@ -232,6 +247,7 @@ export default function CheckInModal({
               </label>
               <input
                 type="text"
+                placeholder="NIN / Passport / ID (optional)"
                 value={nin}
                 onChange={(e) => setNin(e.target.value)}
                 style={{ width: '100%', fontSize: '0.85rem' }}
@@ -262,14 +278,22 @@ export default function CheckInModal({
 
               <div>
                 <label style={{ display: 'block', fontSize: '0.725rem', color: 'var(--text-secondary)', marginBottom: '4px' }}>
-                  Agreed Rate/Night
+                  Room Rate/Night (Locked)
                 </label>
                 <input
-                  type="number"
-                  step={5000}
-                  value={ratePerNight}
-                  onChange={(e) => setRatePerNight(parseInt(e.target.value) || 0)}
-                  style={{ width: '100%', fontSize: '0.85rem' }}
+                  type="text"
+                  readOnly
+                  disabled
+                  value={formatNaira(ratePerNight)}
+                  title="Room rate is locked to configured room tariff and cannot be altered at check-in"
+                  style={{
+                    width: '100%',
+                    fontSize: '0.85rem',
+                    fontWeight: 700,
+                    backgroundColor: 'var(--bg-primary)',
+                    color: 'var(--text-secondary)',
+                    cursor: 'not-allowed',
+                  }}
                 />
               </div>
 
@@ -279,6 +303,7 @@ export default function CheckInModal({
                 </label>
                 <input
                   type="text"
+                  placeholder={`e.g. KC-${room.roomNumber}-A`}
                   value={keycardNumber}
                   onChange={(e) => setKeycardNumber(e.target.value)}
                   style={{ width: '100%', fontSize: '0.85rem' }}
@@ -301,9 +326,11 @@ export default function CheckInModal({
               </label>
               <input
                 type="number"
-                step={5000}
-                value={advancePayment}
-                onChange={(e) => setAdvancePayment(parseInt(e.target.value) || 0)}
+                min={0}
+                step={1000}
+                placeholder="0"
+                value={advancePayment || ''}
+                onChange={(e) => setAdvancePayment(Math.max(0, parseInt(e.target.value, 10) || 0))}
                 style={{ width: '100%', fontSize: '0.85rem', fontWeight: 700 }}
               />
             </div>

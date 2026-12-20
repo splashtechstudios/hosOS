@@ -7,6 +7,8 @@ import { AuditLog } from '@/models/AuditLog';
 import { InventoryItem } from '@/models/InventoryItem';
 import { syncPaymentToAccounting } from '@/lib/accountingSync';
 
+import { getSessionFromRequest } from '@/lib/auth';
+
 export const dynamic = 'force-dynamic';
 
 export async function GET() {
@@ -190,5 +192,51 @@ export async function POST(req: NextRequest) {
         status: 'CONFIRMED',
       },
     });
+  }
+}
+
+export async function DELETE(req: NextRequest) {
+  try {
+    const session = getSessionFromRequest(req);
+    const { searchParams } = new URL(req.url);
+    const id = searchParams.get('id');
+    const orderNumber = searchParams.get('orderNumber');
+    const role = (session?.role || searchParams.get('role') || '').toUpperCase();
+
+    if (role !== 'SUPERADMIN' && role !== 'OWNER' && role !== 'ADMIN') {
+      return NextResponse.json(
+        { success: false, error: 'Unauthorized: Only Superadmin/Admin can delete order records.' },
+        { status: 403 }
+      );
+    }
+
+    if (!id && !orderNumber) {
+      return NextResponse.json(
+        { success: false, error: 'Order id or orderNumber is required.' },
+        { status: 400 }
+      );
+    }
+
+    await connectToDatabase();
+    let deleted = null;
+    if (id) {
+      try {
+        deleted = await Order.findByIdAndDelete(id);
+      } catch (_) {}
+    }
+    if (!deleted && orderNumber) {
+      deleted = await Order.findOneAndDelete({ orderNumber });
+    }
+
+    if (!deleted) {
+      return NextResponse.json({ success: false, error: 'Order not found.' }, { status: 404 });
+    }
+
+    return NextResponse.json({
+      success: true,
+      message: `Order #${deleted.orderNumber} deleted.`,
+    });
+  } catch (error: any) {
+    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
   }
 }

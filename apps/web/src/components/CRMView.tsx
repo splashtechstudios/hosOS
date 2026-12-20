@@ -17,6 +17,7 @@ import {
   Check,
   RefreshCw,
   ShieldAlert,
+  Trash2,
 } from 'lucide-react';
 import { GuestProfile, CorporateDeal, StaffUser, CRMDealStage } from '@hosos/types';
 import { INITIAL_GUEST_PROFILES, INITIAL_CORPORATE_DEALS } from '@/lib/mockData';
@@ -59,6 +60,36 @@ export default function CRMView({
   const [newDealCompany, setNewDealCompany] = useState('');
   const [newDealValue, setNewDealValue] = useState(12000000);
   const [newDealVenue, setNewDealVenue] = useState('Grand Marina Banquet Hall');
+
+  const isAdminUser = ['SUPERADMIN', 'OWNER', 'ADMIN'].includes((activeStaff?.role || '').toUpperCase());
+
+  const handleDeleteReservation = (resItem: LiveReservationItem) => {
+    showConfirm(
+      `Delete Reservation #${resItem.reservationNumber}?`,
+      `This will permanently remove ${resItem.guestName}'s reservation from MongoDB.`,
+      async () => {
+        try {
+          setUpdatingResId(resItem.reservationNumber);
+          const res = await fetch(
+            `/api/reservations?reservationNumber=${encodeURIComponent(resItem.reservationNumber)}&role=${encodeURIComponent(activeStaff.role)}`,
+            { method: 'DELETE' }
+          );
+          const data = await res.json();
+          if (data.success) {
+            setReservations((prev) => prev.filter((r) => r.reservationNumber !== resItem.reservationNumber));
+            showSuccess('Reservation Deleted', data.message || `Reservation #${resItem.reservationNumber} deleted.`);
+          } else {
+            showFailed('Delete Failed', data.error || 'Could not delete reservation.');
+          }
+        } catch (err: any) {
+          showFailed('Network Error', err.message);
+        } finally {
+          setUpdatingResId(null);
+        }
+      },
+      { confirmText: 'Delete Permanently', variant: 'danger' }
+    );
+  };
 
   // Fetch live reservations from /api/reservations and sync guests into CRM directory
   const fetchCRMReservations = useCallback(async () => {
@@ -794,24 +825,45 @@ export default function CRMView({
                         )}
                       </td>
                       <td>
-                        {!isPaid ? (
-                          <button
-                            disabled={isBusy}
-                            onClick={() => handleConfirmPayment(resItem)}
-                            className="btn-primary"
-                            style={{
-                              backgroundColor: '#059669',
-                              padding: '5px 10px',
-                              fontSize: '0.72rem',
-                            }}
-                          >
-                            <CreditCard size={12} /> Confirm Payment
-                          </button>
-                        ) : (
-                          <span style={{ fontSize: '0.72rem', fontWeight: 700, color: '#059669' }}>
-                            ✓ Guaranteed
-                          </span>
-                        )}
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                          {!isPaid ? (
+                            <button
+                              disabled={isBusy}
+                              onClick={() => handleConfirmPayment(resItem)}
+                              className="btn-primary"
+                              style={{
+                                backgroundColor: '#059669',
+                                padding: '5px 10px',
+                                fontSize: '0.72rem',
+                              }}
+                            >
+                              <CreditCard size={12} /> Confirm Payment
+                            </button>
+                          ) : (
+                            <span style={{ fontSize: '0.72rem', fontWeight: 700, color: '#059669' }}>
+                              ✓ Guaranteed
+                            </span>
+                          )}
+                          {isAdminUser && (
+                            <button
+                              disabled={isBusy}
+                              onClick={() => handleDeleteReservation(resItem)}
+                              title="Delete reservation"
+                              style={{
+                                padding: '5px 8px',
+                                borderRadius: '6px',
+                                border: '1px solid #FECACA',
+                                backgroundColor: '#FEF2F2',
+                                color: '#DC2626',
+                                cursor: 'pointer',
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                              }}
+                            >
+                              <Trash2 size={13} />
+                            </button>
+                          )}
+                        </div>
                       </td>
                     </tr>
                   );

@@ -27,8 +27,10 @@ import {
   CheckCircle2,
   Search,
   UserPlus,
-  LogOut
+  LogOut,
+  Trash2,
 } from 'lucide-react';
+import { useFeedback } from '@/context/FeedbackContext';
 
 interface RoomAuditViewProps {
   rooms: Room[];
@@ -68,16 +70,46 @@ export default function RoomAuditView({
   onOpenCheckIn,
   onOpenCheckOut,
 }: RoomAuditViewProps) {
+  const { showConfirm, showSuccess, showFailed } = useFeedback();
   const [filterCategory, setFilterCategory] = useState<string>('ALL');
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [auditRoomStatusFilter, setAuditRoomStatusFilter] = useState<'ALL' | 'OCCUPIED' | 'VACANT_CLEAN' | 'VACANT_DIRTY' | 'MAINTENANCE'>('ALL');
+  const [deletedLogIds, setDeletedLogIds] = useState<string[]>([]);
+  const isAdminUser = ['SUPERADMIN', 'OWNER', 'ADMIN'].includes((activeStaff?.role || '').toUpperCase());
+
+  const handleDeleteLog = (logId: string, headline: string) => {
+    showConfirm(
+      'Delete Audit Log Entry?',
+      `Permanently remove "${headline}" from this room's log?`,
+      async () => {
+        try {
+          const res = await fetch(
+            `/api/rooms/${encodeURIComponent(selectedRoom.roomNumber)}/audit?logId=${encodeURIComponent(logId)}&role=${encodeURIComponent(activeStaff.role)}`,
+            { method: 'DELETE' }
+          );
+          const data = await res.json();
+          if (data.success) {
+            setDeletedLogIds((prev) => [...prev, logId]);
+            showSuccess('Entry Deleted', 'Audit log entry removed from database.');
+          } else {
+            showFailed('Delete Failed', data.error || 'Could not delete audit log entry.');
+          }
+        } catch (err: any) {
+          showFailed('Network Error', err.message);
+        }
+      },
+      { confirmText: 'Delete Entry', variant: 'danger' }
+    );
+  };
 
   const displayedRooms = rooms.filter((r) => {
     if (auditRoomStatusFilter === 'ALL') return true;
     return r.status === auditRoomStatusFilter;
   });
 
-  const filteredTimeline = timeline.filter((item) => {
+  const filteredTimeline = timeline
+    .filter((item) => !deletedLogIds.includes(item.id))
+    .filter((item) => {
     if (filterCategory === 'ALL') return true;
     if (filterCategory === 'OCCUPANCY' && item.category === 'OCCUPANCY') return true;
     if (filterCategory === 'ORDERS' && (item.category === 'ORDER' || item.category === 'ORDER_INCREMENT')) return true;
@@ -678,16 +710,37 @@ export default function RoomAuditView({
                   <h4 style={{ fontSize: '0.95rem', fontWeight: 700, color: 'var(--text-primary)' }}>
                     {event.headline}
                   </h4>
-                  {event.amount !== undefined && (
-                    <span style={{
-                      fontSize: '0.95rem',
-                      fontWeight: 800,
-                      fontFamily: 'var(--font-mono)',
-                      color: event.category === 'PAYMENT' ? 'var(--emerald-primary)' : 'var(--brand-primary)',
-                    }}>
-                      {event.category === 'PAYMENT' ? `+${formatNaira(event.amount)}` : formatNaira(event.amount)}
-                    </span>
-                  )}
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                    {event.amount !== undefined && (
+                      <span style={{
+                        fontSize: '0.95rem',
+                        fontWeight: 800,
+                        fontFamily: 'var(--font-mono)',
+                        color: event.category === 'PAYMENT' ? 'var(--emerald-primary)' : 'var(--brand-primary)',
+                      }}>
+                        {event.category === 'PAYMENT' ? `+${formatNaira(event.amount)}` : formatNaira(event.amount)}
+                      </span>
+                    )}
+                    {isAdminUser && (
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteLog(event.id, event.headline)}
+                        title="Delete log item"
+                        style={{
+                          padding: '4px 6px',
+                          borderRadius: '6px',
+                          border: '1px solid #FECACA',
+                          backgroundColor: '#FEF2F2',
+                          color: '#DC2626',
+                          cursor: 'pointer',
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                        }}
+                      >
+                        <Trash2 size={12} />
+                      </button>
+                    )}
+                  </div>
                 </div>
 
                 {/* Event Details */}

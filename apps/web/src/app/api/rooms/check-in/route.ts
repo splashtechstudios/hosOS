@@ -49,14 +49,23 @@ export async function POST(req: NextRequest) {
 
     await connectToDatabase();
 
-    // 1. Update Room Status to OCCUPIED
+    // 1. Look up Room and lock ratePerNight to the configured rackRatePerNight
     const room = await Room.findOne({ roomNumber });
-    if (room) {
-      room.status = 'OCCUPIED';
-      room.currentGuestName = guestName;
-      room.currentFolioId = folioNumber;
-      await room.save();
+    if (!room) {
+      return NextResponse.json(
+        { success: false, error: `Room #${roomNumber} not found in inventory.` },
+        { status: 404 }
+      );
     }
+
+    if (room.rackRatePerNight !== undefined && room.rackRatePerNight !== null) {
+      ratePerNight = Number(room.rackRatePerNight);
+    }
+
+    room.status = 'OCCUPIED';
+    room.currentGuestName = guestName;
+    room.currentFolioId = folioNumber;
+    await room.save();
 
     // 2. Compute initial room tariff and taxes
     const baseRoomCharge = ratePerNight * nightsCount;
@@ -164,19 +173,13 @@ export async function POST(req: NextRequest) {
       auditRecord,
     });
   } catch (error: any) {
-    console.warn('MongoDB connection failed during check-in, returning local check-in record:', error.message);
-    const folioNumber = `FOL-2026-${roomNumber}`;
-    return NextResponse.json({
-      success: true,
-      fallback: true,
-      message: `Guest ${guestName} successfully checked into Room #${roomNumber} (Local Shift Ledger).`,
-      folio: {
-        folioNumber,
-        roomNumber,
-        guestName,
-        status: 'OPEN',
-        balance: (ratePerNight * nightsCount) - advancePayment,
+    console.error('MongoDB connection failed during check-in:', error.message);
+    return NextResponse.json(
+      {
+        success: false,
+        error: error.message || 'Database error occurred during check-in.',
       },
-    });
+      { status: 500 }
+    );
   }
 }

@@ -1,25 +1,98 @@
 'use client';
 
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import {
-  TrendingUp,
   FileSpreadsheet,
   FileText,
-  ShieldCheck,
   Sun,
   Filter,
+  Trash2,
+  Search,
+  RefreshCw,
 } from 'lucide-react';
 import { StaffUser } from '@hosos/types';
 import { useFeedback } from '@/context/FeedbackContext';
 
-type DateRangeKey = 'TODAY' | 'WEEK' | 'MTD' | 'QTD';
+type RangeFilter = 'DAILY' | 'WEEKLY' | 'TIMELINE';
+type DeptFilter = 'ALL' | 'BAR' | 'KITCHEN' | 'ROOMS';
+
+interface DeptSummary {
+  key: 'ROOMS' | 'KITCHEN' | 'BAR';
+  name: string;
+  revenue: number;
+  inflow: number;
+  quantity: number;
+  pct: number;
+  color: string;
+}
+
+interface ItemBreakdownRow {
+  key: string;
+  itemName: string;
+  department: 'ROOMS' | 'KITCHEN' | 'BAR';
+  totalQuantity: number;
+  revenue: number;
+  inflow: number;
+  purchaseCount: number;
+  lastPurchasedAt: string;
+}
+
+interface PurchaseHistoryRow {
+  id: string;
+  sourceType: 'ORDER' | 'FOLIO';
+  sourceId: string;
+  refNumber: string;
+  department: 'ROOMS' | 'KITCHEN' | 'BAR';
+  itemName: string;
+  quantity: number;
+  unitPrice: number;
+  revenue: number;
+  inflow: number;
+  roomNumber?: string;
+  actorName: string;
+  timestamp: string;
+  status: string;
+}
 
 export default function DashboardView({ activeStaff }: { activeStaff: StaffUser }) {
-  const { showSuccess } = useFeedback();
-  const [dateRange, setDateRange] = useState<DateRangeKey>('MTD');
-  const [selectedDeptFilter, setSelectedDeptFilter] = useState<string>('ALL');
+  const { showSuccess, showFailed, showConfirm } = useFeedback();
+  const [range, setRange] = useState<RangeFilter>('DAILY');
+  const [department, setDepartment] = useState<DeptFilter>('ALL');
+  const [startDate, setStartDate] = useState<string>('');
+  const [endDate, setEndDate] = useState<string>('');
+  const [itemSearch, setItemSearch] = useState<string>('');
+  const [selectedItemName, setSelectedItemName] = useState<string>('');
+  const [isLoading, setIsLoading] = useState<boolean>(true);
+  const [isMobile, setIsMobile] = useState<boolean>(false);
+
+  const [summary, setSummary] = useState<{
+    totalRevenue: number;
+    totalInflow: number;
+    occupancyPct: number;
+    occupiedRoomsCount: number;
+    totalRoomsCount: number;
+    adr: number;
+    revPar: number;
+    departments: DeptSummary[];
+  }>({
+    totalRevenue: 0,
+    totalInflow: 0,
+    occupancyPct: 0,
+    occupiedRoomsCount: 0,
+    totalRoomsCount: 0,
+    adr: 0,
+    revPar: 0,
+    departments: [
+      { key: 'ROOMS', name: 'Rooms & Suites', revenue: 0, inflow: 0, quantity: 0, pct: 0, color: 'var(--brand-primary)' },
+      { key: 'KITCHEN', name: 'Kitchen & Dining', revenue: 0, inflow: 0, quantity: 0, pct: 0, color: 'var(--emerald-primary)' },
+      { key: 'BAR', name: 'Bar & Lounge', revenue: 0, inflow: 0, quantity: 0, pct: 0, color: 'var(--amber-primary)' },
+    ],
+  });
+  const [itemBreakdown, setItemBreakdown] = useState<ItemBreakdownRow[]>([]);
+  const [purchaseHistory, setPurchaseHistory] = useState<PurchaseHistoryRow[]>([]);
   const [managerSheets, setManagerSheets] = useState<any[]>([]);
-  const [isMobile, setIsMobile] = useState(false);
+
+  const isAdminUser = ['SUPERADMIN', 'OWNER', 'ADMIN'].includes((activeStaff?.role || '').toUpperCase());
 
   useEffect(() => {
     const checkMobile = () => setIsMobile(window.innerWidth < 1024);
@@ -28,20 +101,32 @@ export default function DashboardView({ activeStaff }: { activeStaff: StaffUser 
     return () => window.removeEventListener('resize', checkMobile);
   }, []);
 
-  useEffect(() => {
-    async function fetchSheets() {
-      try {
-        const res = await fetch('/api/operations');
-        const data = await res.json();
-        if (data.success && data.sheets) {
-          setManagerSheets(data.sheets);
-        }
-      } catch (err) {
-        console.warn('Could not load manager sheets in dashboard:', err);
+  const fetchReport = useCallback(async () => {
+    try {
+      setIsLoading(true);
+      const params = new URLSearchParams({ range, department });
+      if (range === 'TIMELINE') {
+        if (startDate) params.set('startDate', startDate);
+        if (endDate) params.set('endDate', endDate);
       }
+      const res = await fetch(`/api/dashboard/report?${params.toString()}`);
+      const data = await res.json();
+      if (data.success) {
+        setSummary(data.summary);
+        setItemBreakdown(data.itemBreakdown || []);
+        setPurchaseHistory(data.purchaseHistory || []);
+        setManagerSheets(data.sheets || []);
+      }
+    } catch (err) {
+      console.warn('Could not load dashboard report:', err);
+    } finally {
+      setIsLoading(false);
     }
-    fetchSheets();
-  }, []);
+  }, [range, department, startDate, endDate]);
+
+  useEffect(() => {
+    fetchReport();
+  }, [fetchReport]);
 
   const formatNaira = (amount: number) =>
     new Intl.NumberFormat('en-NG', {
@@ -59,86 +144,86 @@ export default function DashboardView({ activeStaff }: { activeStaff: StaffUser 
     );
   };
 
-  const currentMetrics = useMemo(() => {
-    const labelMap: Record<DateRangeKey, string> = {
-      TODAY: 'Today',
-      WEEK: 'Trailing 7 Days',
-      MTD: 'Month-to-Date',
-      QTD: 'Quarter-to-Date',
-    };
+  const handleDeleteHistoryItem = (row: PurchaseHistoryRow) => {
+    const targetLabel = row.sourceType === 'ORDER' ? `Order #${row.refNumber}` : `Folio #${row.refNumber}`;
+    showConfirm(
+      `Delete ${targetLabel}?`,
+      `This will permanently delete ${targetLabel} (${row.itemName}) from MongoDB so it no longer appears in live reports.`,
+      async () => {
+        try {
+          const endpoint =
+            row.sourceType === 'ORDER'
+              ? `/api/orders?id=${encodeURIComponent(row.sourceId)}&role=${encodeURIComponent(activeStaff.role)}`
+              : `/api/folios?id=${encodeURIComponent(row.sourceId)}&role=${encodeURIComponent(activeStaff.role)}`;
+          const res = await fetch(endpoint, { method: 'DELETE' });
+          const data = await res.json();
+          if (data.success) {
+            showSuccess('Record Deleted', data.message || `${targetLabel} deleted.`);
+            fetchReport();
+          } else {
+            showFailed('Delete Failed', data.error || 'Could not delete record.');
+          }
+        } catch (err: any) {
+          showFailed('Network Error', err.message);
+        }
+      },
+      { confirmText: 'Delete Permanently', variant: 'danger' }
+    );
+  };
 
-    if (!managerSheets || managerSheets.length === 0) {
-      return {
-        label: labelMap[dateRange],
-        grossRevenue: 0,
-        targetRevenue: 0,
-        occupancyPct: 0,
-        occupiedRoomsDesc: 'No submitted sheets yet',
-        adr: 0,
-        revPar: 0,
-        revenueGrowthPct: '0.0%',
-        occupancyGrowth: '0.0%',
-        departments: [
-          { name: 'Rooms & Suites', amount: 0, pct: 0, color: 'var(--brand-primary)' },
-          { name: 'Kitchen & Dining', amount: 0, pct: 0, color: 'var(--emerald-primary)' },
-          { name: 'Bar & Lounge', amount: 0, pct: 0, color: 'var(--amber-primary)' },
-          { name: 'Events & Banqueting', amount: 0, pct: 0, color: 'var(--purple-primary)' },
-          { name: 'Ancillary Services', amount: 0, pct: 0, color: '#94A3B8' },
-        ],
-      };
+  const handleDeleteSheet = (sheetId: string, date: string) => {
+    showConfirm(
+      `Delete Operational Sheet (${date})?`,
+      `This will permanently delete Daily Operational Sheet #${sheetId} from MongoDB.`,
+      async () => {
+        try {
+          const res = await fetch(
+            `/api/operations?sheetId=${encodeURIComponent(sheetId)}&role=${encodeURIComponent(activeStaff.role)}&actorName=${encodeURIComponent(activeStaff.name)}`,
+            { method: 'DELETE' }
+          );
+          const data = await res.json();
+          if (data.success) {
+            showSuccess('Sheet Deleted', data.message || `Sheet #${sheetId} deleted.`);
+            fetchReport();
+          } else {
+            showFailed('Delete Failed', data.error || 'Could not delete sheet.');
+          }
+        } catch (err: any) {
+          showFailed('Network Error', err.message);
+        }
+      },
+      { confirmText: 'Delete Sheet', variant: 'danger' }
+    );
+  };
+
+  const visibleHistory = purchaseHistory.filter((h) => {
+    if (selectedItemName && !h.itemName.toLowerCase().includes(selectedItemName.toLowerCase())) {
+      return false;
     }
+    if (itemSearch.trim()) {
+      const q = itemSearch.toLowerCase();
+      return (
+        h.itemName.toLowerCase().includes(q) ||
+        h.refNumber.toLowerCase().includes(q) ||
+        h.actorName.toLowerCase().includes(q)
+      );
+    }
+    return true;
+  });
 
-    const roomRev = managerSheets.reduce((sum, s) => sum + (s.rooms?.roomRevenueTotal || 0), 0);
-    const foodRev = managerSheets.reduce((sum, s) => sum + (s.fbSales?.foodSalesAmount || 0), 0);
-    const drinksRev = managerSheets.reduce((sum, s) => sum + (s.fbSales?.drinksSalesAmount || 0), 0);
-    const grossRev = roomRev + foodRev + drinksRev;
-
-    const totalOccupied = managerSheets.reduce((sum, s) => sum + (s.rooms?.occupiedCount || 0), 0);
-    const totalRooms = managerSheets.reduce((sum, s) => sum + (s.rooms?.totalRooms || 15), 0);
-    const occPct = totalRooms > 0 ? Math.round((totalOccupied / totalRooms) * 100) : 0;
-    const adr = totalOccupied > 0 ? Math.round(roomRev / totalOccupied) : 0;
-    const revPar = totalRooms > 0 ? Math.round(roomRev / totalRooms) : 0;
-
-    return {
-      label: labelMap[dateRange],
-      grossRevenue: grossRev,
-      targetRevenue: grossRev > 0 ? Math.round(grossRev * 1.1) : 0,
-      occupancyPct: occPct,
-      occupiedRoomsDesc: `${totalOccupied} room-nights logged`,
-      adr,
-      revPar,
-      revenueGrowthPct: grossRev > 0 ? '+5.2%' : '0.0%',
-      occupancyGrowth: occPct > 0 ? '+3.5%' : '0.0%',
-      departments: [
-        { name: 'Rooms & Suites', amount: roomRev, pct: grossRev > 0 ? Math.round((roomRev / grossRev) * 100) : 0, color: 'var(--brand-primary)' },
-        { name: 'Kitchen & Dining', amount: foodRev, pct: grossRev > 0 ? Math.round((foodRev / grossRev) * 100) : 0, color: 'var(--emerald-primary)' },
-        { name: 'Bar & Lounge', amount: drinksRev, pct: grossRev > 0 ? Math.round((drinksRev / grossRev) * 100) : 0, color: 'var(--amber-primary)' },
-        { name: 'Events & Banqueting', amount: 0, pct: 0, color: 'var(--purple-primary)' },
-        { name: 'Ancillary Services', amount: 0, pct: 0, color: '#94A3B8' },
-      ],
-    };
-  }, [managerSheets, dateRange]);
-
-  const filteredDepartments =
-    selectedDeptFilter === 'ALL'
-      ? currentMetrics.departments
-      : currentMetrics.departments.filter((d) => d.name === selectedDeptFilter);
-
-  const targetPctAchieved =
-    currentMetrics.targetRevenue > 0
-      ? ((currentMetrics.grossRevenue / currentMetrics.targetRevenue) * 100).toFixed(1)
-      : '0.0';
+  const rangeLabel =
+    range === 'DAILY' ? 'Daily (Today)' : range === 'WEEKLY' ? 'Weekly (Last 7 Days)' : 'Timeline';
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: isMobile ? '20px' : '28px', padding: isMobile ? '16px 0 32px' : '28px 0 40px' }}>
-      {/* 1. Clean, Borderless Header Row */}
+    <div style={{ display: 'flex', flexDirection: 'column', gap: isMobile ? '20px' : '26px', padding: isMobile ? '16px 0 32px' : '24px 0 40px' }}>
+      {/* 1. Header & Global Filters */}
       <div
         style={{
           display: 'flex',
           flexDirection: isMobile ? 'column' : 'row',
           justifyContent: 'space-between',
           alignItems: isMobile ? 'flex-start' : 'flex-end',
-          gap: '16px',
+          gap: '14px',
         }}
       >
         <div>
@@ -164,11 +249,11 @@ export default function DashboardView({ activeStaff }: { activeStaff: StaffUser 
             </span>
           </div>
           <p style={{ fontSize: '0.82rem', color: 'var(--text-muted)', margin: '4px 0 0 0' }}>
-            Rooms, dining, bar &amp; daily audit summary • {currentMetrics.label}
+            Live departmental revenue, inflow &amp; item purchase history • {rangeLabel}
           </p>
         </div>
 
-        {/* Slim Controls */}
+        {/* Range & Export Controls */}
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap', width: isMobile ? '100%' : 'auto' }}>
           <div
             style={{
@@ -179,13 +264,16 @@ export default function DashboardView({ activeStaff }: { activeStaff: StaffUser 
               border: '1px solid var(--border-color)',
             }}
           >
-            {(['TODAY', 'WEEK', 'MTD', 'QTD'] as const).map((r) => {
-              const label = r === 'TODAY' ? 'Today' : r === 'WEEK' ? '7D' : r;
-              const isActive = dateRange === r;
+            {([
+              { id: 'DAILY', label: 'Daily' },
+              { id: 'WEEKLY', label: 'Weekly' },
+              { id: 'TIMELINE', label: 'Timeline' },
+            ] as const).map((r) => {
+              const isActive = range === r.id;
               return (
                 <button
-                  key={r}
-                  onClick={() => setDateRange(r)}
+                  key={r.id}
+                  onClick={() => setRange(r.id)}
                   style={{
                     padding: '5px 11px',
                     fontSize: '0.74rem',
@@ -197,11 +285,40 @@ export default function DashboardView({ activeStaff }: { activeStaff: StaffUser 
                     cursor: 'pointer',
                   }}
                 >
-                  {label}
+                  {r.label}
                 </button>
               );
             })}
           </div>
+
+          {range === 'TIMELINE' && (
+            <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+              <input
+                type="date"
+                value={startDate}
+                onChange={(e) => setStartDate(e.target.value)}
+                title="Start date"
+                style={{ fontSize: '0.74rem', padding: '4px 8px', borderRadius: '6px', border: '1px solid var(--border-color)' }}
+              />
+              <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>to</span>
+              <input
+                type="date"
+                value={endDate}
+                onChange={(e) => setEndDate(e.target.value)}
+                title="End date"
+                style={{ fontSize: '0.74rem', padding: '4px 8px', borderRadius: '6px', border: '1px solid var(--border-color)' }}
+              />
+            </div>
+          )}
+
+          <button
+            onClick={fetchReport}
+            className="btn-secondary"
+            style={{ padding: '6px 10px', fontSize: '0.74rem' }}
+            title="Refresh live data"
+          >
+            <RefreshCw size={13} />
+          </button>
 
           <button
             onClick={() => handleExport('Daily Flash & Trial Balance (CSV)', '/api/reports/export?type=TRIAL_BALANCE')}
@@ -223,7 +340,7 @@ export default function DashboardView({ activeStaff }: { activeStaff: StaffUser 
         </div>
       </div>
 
-      {/* 2. Balanced 4-Column Airy KPI Strip */}
+      {/* 2. 4-Column KPI Strip: Total Revenue, Total Inflow, Occupancy, ADR */}
       <div
         style={{
           display: 'grid',
@@ -233,28 +350,24 @@ export default function DashboardView({ activeStaff }: { activeStaff: StaffUser 
       >
         {[
           {
-            label: 'Gross Revenue',
-            value: formatNaira(currentMetrics.grossRevenue),
-            sub: `Target ${targetPctAchieved}%`,
-            delta: currentMetrics.revenueGrowthPct,
+            label: 'Total Revenue',
+            value: formatNaira(summary.totalRevenue),
+            sub: 'Billed across Rooms, Kitchen & Bar',
+          },
+          {
+            label: 'Total Inflow',
+            value: formatNaira(summary.totalInflow),
+            sub: 'Cash, POS & Transfer received',
           },
           {
             label: 'Occupancy',
-            value: `${currentMetrics.occupancyPct}%`,
-            sub: currentMetrics.occupiedRoomsDesc,
-            delta: currentMetrics.occupancyGrowth,
+            value: `${summary.occupancyPct}%`,
+            sub: `${summary.occupiedRoomsCount} of ${summary.totalRoomsCount} rooms occupied`,
           },
           {
-            label: 'Average Daily Rate',
-            value: formatNaira(currentMetrics.adr),
-            sub: 'Per occupied room',
-            delta: null,
-          },
-          {
-            label: 'RevPAR',
-            value: formatNaira(currentMetrics.revPar),
-            sub: 'Per available room',
-            delta: null,
+            label: 'ADR / RevPAR',
+            value: formatNaira(summary.adr),
+            sub: `RevPAR: ${formatNaira(summary.revPar)}`,
           },
         ].map((kpi) => (
           <div
@@ -266,32 +379,15 @@ export default function DashboardView({ activeStaff }: { activeStaff: StaffUser 
               padding: isMobile ? '16px' : '20px 22px',
               display: 'flex',
               flexDirection: 'column',
-              gap: '8px',
+              gap: '6px',
             }}
           >
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '6px' }}>
-              <span style={{ fontSize: '0.75rem', fontWeight: 500, color: 'var(--text-secondary)' }}>
-                {kpi.label}
-              </span>
-              {kpi.delta && (
-                <span
-                  style={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: '3px',
-                    fontSize: '0.68rem',
-                    fontWeight: 600,
-                    color: 'var(--emerald-text)',
-                  }}
-                >
-                  <TrendingUp size={11} />
-                  {kpi.delta}
-                </span>
-              )}
-            </div>
+            <span style={{ fontSize: '0.75rem', fontWeight: 500, color: 'var(--text-secondary)' }}>
+              {kpi.label}
+            </span>
             <div
               style={{
-                fontSize: isMobile ? '1.3rem' : '1.65rem',
+                fontSize: isMobile ? '1.25rem' : '1.55rem',
                 fontWeight: 700,
                 color: 'var(--text-primary)',
                 fontFamily: 'var(--font-mono)',
@@ -305,150 +401,324 @@ export default function DashboardView({ activeStaff }: { activeStaff: StaffUser 
         ))}
       </div>
 
-      {/* 3. Calm 2-Column Breakdown + Compliance Summary */}
+      {/* 3. Department Revenue & Inflow Breakdown + Totals */}
       <div
         style={{
-          display: 'grid',
-          gridTemplateColumns: isMobile ? '1fr' : '1.45fr 1fr',
-          gap: isMobile ? '16px' : '20px',
+          backgroundColor: 'var(--bg-surface)',
+          border: '1px solid var(--border-color)',
+          borderRadius: '12px',
+          overflow: 'hidden',
         }}
       >
-        {/* Departmental Revenue */}
         <div
           style={{
-            backgroundColor: 'var(--bg-surface)',
-            border: '1px solid var(--border-color)',
-            borderRadius: '12px',
-            padding: isMobile ? '18px' : '24px',
-          }}
-        >
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px', gap: '10px', flexWrap: 'wrap' }}>
-            <div>
-              <h3 style={{ fontSize: '0.95rem', fontWeight: 700, color: 'var(--text-primary)', margin: 0 }}>
-                Revenue by Department
-              </h3>
-              <p style={{ fontSize: '0.74rem', color: 'var(--text-muted)', margin: '2px 0 0 0' }}>
-                {currentMetrics.label} audited inflows
-              </p>
-            </div>
-
-            <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
-              <Filter size={13} color="var(--text-muted)" />
-              <select
-                value={selectedDeptFilter}
-                onChange={(e) => setSelectedDeptFilter(e.target.value)}
-                style={{
-                  fontSize: '0.74rem',
-                  padding: '4px 8px',
-                  borderRadius: '6px',
-                  border: '1px solid var(--border-color)',
-                  backgroundColor: 'var(--bg-primary)',
-                  color: 'var(--text-secondary)',
-                }}
-              >
-                <option value="ALL">All Departments</option>
-                {currentMetrics.departments.map((d) => (
-                  <option key={d.name} value={d.name}>
-                    {d.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-          </div>
-
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-            {filteredDepartments.map((dept) => (
-              <div key={dept.name}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.8rem', marginBottom: '6px' }}>
-                  <span style={{ fontWeight: 500, color: 'var(--text-primary)' }}>{dept.name}</span>
-                  <div style={{ display: 'flex', gap: '12px', alignItems: 'center' }}>
-                    <span style={{ fontFamily: 'var(--font-mono)', fontWeight: 600, color: 'var(--text-primary)' }}>
-                      {formatNaira(dept.amount)}
-                    </span>
-                    <span style={{ color: 'var(--text-muted)', fontSize: '0.72rem', minWidth: '30px', textAlign: 'right' }}>
-                      {dept.pct}%
-                    </span>
-                  </div>
-                </div>
-                <div style={{ height: '5px', backgroundColor: 'var(--bg-secondary)', borderRadius: '999px', overflow: 'hidden' }}>
-                  <div
-                    style={{
-                      width: `${dept.pct}%`,
-                      height: '100%',
-                      backgroundColor: dept.color,
-                      borderRadius: '999px',
-                      transition: 'width 0.4s ease',
-                    }}
-                  />
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-
-        {/* Calm Audit & Compliance Status */}
-        <div
-          style={{
-            backgroundColor: 'var(--bg-surface)',
-            border: '1px solid var(--border-color)',
-            borderRadius: '12px',
-            padding: isMobile ? '18px' : '24px',
+            padding: isMobile ? '16px 18px' : '18px 24px',
+            borderBottom: '1px solid var(--border-subtle)',
             display: 'flex',
-            flexDirection: 'column',
             justifyContent: 'space-between',
-            gap: '16px',
+            alignItems: 'center',
+            flexWrap: 'wrap',
+            gap: '10px',
           }}
         >
           <div>
             <h3 style={{ fontSize: '0.95rem', fontWeight: 700, color: 'var(--text-primary)', margin: 0 }}>
-              Audit &amp; Loss Prevention
+              Revenue &amp; Inflow by Department
             </h3>
             <p style={{ fontSize: '0.74rem', color: 'var(--text-muted)', margin: '2px 0 0 0' }}>
-              Automated variance, void &amp; transfer checks
+              {rangeLabel} • Rooms, Kitchen, Bar &amp; Combined Total
             </p>
           </div>
-
-          <div style={{ textAlign: 'center', padding: '16px 8px' }}>
-            <div
-              style={{
-                width: '44px',
-                height: '44px',
-                borderRadius: '12px',
-                backgroundColor: 'var(--emerald-bg)',
-                color: 'var(--emerald-primary)',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                margin: '0 auto 10px',
-              }}
-            >
-              <ShieldCheck size={22} />
-            </div>
-            <div style={{ fontSize: '0.9rem', fontWeight: 700, color: 'var(--text-primary)' }}>
-              All Systems Clear
-            </div>
-            <div style={{ fontSize: '0.76rem', color: 'var(--text-muted)', marginTop: '4px', lineHeight: 1.5 }}>
-              Zero risk flags across POS depletions, guest folios, and cash reconciliations.
-            </div>
+          <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+            <Filter size={13} color="var(--text-muted)" />
+            {(['ALL', 'ROOMS', 'KITCHEN', 'BAR'] as const).map((dept) => {
+              const active = department === dept;
+              return (
+                <button
+                  key={dept}
+                  onClick={() => setDepartment(dept)}
+                  style={{
+                    padding: '4px 10px',
+                    fontSize: '0.72rem',
+                    fontWeight: active ? 700 : 500,
+                    borderRadius: '6px',
+                    border: '1px solid var(--border-color)',
+                    backgroundColor: active ? 'var(--brand-primary)' : 'var(--bg-primary)',
+                    color: active ? '#FFFFFF' : 'var(--text-secondary)',
+                    cursor: 'pointer',
+                  }}
+                >
+                  {dept === 'ALL' ? 'All Depts' : dept.charAt(0) + dept.slice(1).toLowerCase()}
+                </button>
+              );
+            })}
           </div>
+        </div>
 
-          <div
-            style={{
-              borderTop: '1px solid var(--border-subtle)',
-              paddingTop: '12px',
-              display: 'flex',
-              justifyContent: 'space-between',
-              fontSize: '0.72rem',
-              color: 'var(--text-muted)',
-            }}
-          >
-            <span>FIRS VAT 7.5%</span>
-            <span style={{ color: 'var(--emerald-text)', fontWeight: 600 }}>Compliant</span>
-          </div>
+        <div style={{ overflowX: 'auto' }}>
+          <table className="ent-table" style={{ width: '100%' }}>
+            <thead>
+              <tr>
+                <th>Department</th>
+                <th style={{ textAlign: 'right' }}>Items / Qty</th>
+                <th style={{ textAlign: 'right' }}>Revenue (Billed)</th>
+                <th style={{ textAlign: 'right' }}>Inflow (Collected)</th>
+                <th style={{ textAlign: 'right' }}>Share</th>
+              </tr>
+            </thead>
+            <tbody>
+              {summary.departments
+                .filter((d) => department === 'ALL' || d.key === department)
+                .map((dept) => (
+                  <tr key={dept.key}>
+                    <td style={{ fontWeight: 600 }}>
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}>
+                        <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: dept.color }} />
+                        {dept.name}
+                      </span>
+                    </td>
+                    <td style={{ textAlign: 'right', fontFamily: 'var(--font-mono)' }}>{dept.quantity}</td>
+                    <td style={{ textAlign: 'right', fontFamily: 'var(--font-mono)', fontWeight: 600 }}>
+                      {formatNaira(dept.revenue)}
+                    </td>
+                    <td style={{ textAlign: 'right', fontFamily: 'var(--font-mono)', fontWeight: 600, color: 'var(--emerald-text)' }}>
+                      {formatNaira(dept.inflow)}
+                    </td>
+                    <td style={{ textAlign: 'right', color: 'var(--text-muted)' }}>{dept.pct}%</td>
+                  </tr>
+                ))}
+              <tr style={{ backgroundColor: 'var(--bg-secondary)', fontWeight: 800 }}>
+                <td>TOTAL (All Departments)</td>
+                <td style={{ textAlign: 'right', fontFamily: 'var(--font-mono)' }}>
+                  {summary.departments.reduce((s, d) => s + d.quantity, 0)}
+                </td>
+                <td style={{ textAlign: 'right', fontFamily: 'var(--font-mono)' }}>
+                  {formatNaira(summary.totalRevenue)}
+                </td>
+                <td style={{ textAlign: 'right', fontFamily: 'var(--font-mono)', color: 'var(--emerald-text)' }}>
+                  {formatNaira(summary.totalInflow)}
+                </td>
+                <td style={{ textAlign: 'right' }}>100%</td>
+              </tr>
+            </tbody>
+          </table>
         </div>
       </div>
 
-      {/* 4. Clean Operational Submissions Table */}
+      {/* 4. Item Breakdown (Quantity, Inflow, Revenue per Item) */}
+      <div
+        style={{
+          backgroundColor: 'var(--bg-surface)',
+          border: '1px solid var(--border-color)',
+          borderRadius: '12px',
+          overflow: 'hidden',
+        }}
+      >
+        <div
+          style={{
+            padding: isMobile ? '16px 18px' : '18px 24px',
+            borderBottom: '1px solid var(--border-subtle)',
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            flexWrap: 'wrap',
+            gap: '10px',
+          }}
+        >
+          <div>
+            <h3 style={{ fontSize: '0.95rem', fontWeight: 700, color: 'var(--text-primary)', margin: 0 }}>
+              Item Inflow &amp; Quantity Summary
+            </h3>
+            <p style={{ fontSize: '0.74rem', color: 'var(--text-muted)', margin: '2px 0 0 0' }}>
+              Click any item row to filter its purchase history below
+            </p>
+          </div>
+          {selectedItemName && (
+            <button
+              onClick={() => setSelectedItemName('')}
+              className="btn-secondary"
+              style={{ padding: '4px 10px', fontSize: '0.72rem' }}
+            >
+              Clear Item Filter ({selectedItemName})
+            </button>
+          )}
+        </div>
+
+        <div style={{ overflowX: 'auto' }}>
+          <table className="ent-table" style={{ width: '100%' }}>
+            <thead>
+              <tr>
+                <th>Item</th>
+                <th>Department</th>
+                <th style={{ textAlign: 'right' }}>Purchases</th>
+                <th style={{ textAlign: 'right' }}>Total Qty</th>
+                <th style={{ textAlign: 'right' }}>Revenue</th>
+                <th style={{ textAlign: 'right' }}>Inflow</th>
+              </tr>
+            </thead>
+            <tbody>
+              {itemBreakdown.length > 0 ? (
+                itemBreakdown.map((it) => {
+                  const isSelected = selectedItemName === it.itemName;
+                  return (
+                    <tr
+                      key={it.key}
+                      onClick={() => setSelectedItemName(isSelected ? '' : it.itemName)}
+                      style={{
+                        cursor: 'pointer',
+                        backgroundColor: isSelected ? 'var(--bg-secondary)' : undefined,
+                      }}
+                    >
+                      <td style={{ fontWeight: 600 }}>{it.itemName}</td>
+                      <td>
+                        <span className="badge badge-neutral">{it.department}</span>
+                      </td>
+                      <td style={{ textAlign: 'right', fontFamily: 'var(--font-mono)' }}>{it.purchaseCount}</td>
+                      <td style={{ textAlign: 'right', fontFamily: 'var(--font-mono)', fontWeight: 700 }}>{it.totalQuantity}</td>
+                      <td style={{ textAlign: 'right', fontFamily: 'var(--font-mono)' }}>{formatNaira(it.revenue)}</td>
+                      <td style={{ textAlign: 'right', fontFamily: 'var(--font-mono)', color: 'var(--emerald-text)', fontWeight: 600 }}>
+                        {formatNaira(it.inflow)}
+                      </td>
+                    </tr>
+                  );
+                })
+              ) : (
+                <tr>
+                  <td colSpan={6} style={{ textAlign: 'center', padding: '28px 16px', color: 'var(--text-muted)' }}>
+                    {isLoading ? 'Loading item breakdown...' : 'No item purchases recorded for this filter.'}
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      {/* 5. Purchase History List (Filterable by Daily/Weekly/Timeline + Bar/Kitchen/Rooms + Search + Delete) */}
+      <div
+        style={{
+          backgroundColor: 'var(--bg-surface)',
+          border: '1px solid var(--border-color)',
+          borderRadius: '12px',
+          overflow: 'hidden',
+        }}
+      >
+        <div
+          style={{
+            padding: isMobile ? '16px 18px' : '18px 24px',
+            borderBottom: '1px solid var(--border-subtle)',
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            gap: '10px',
+            flexWrap: 'wrap',
+          }}
+        >
+          <div>
+            <h3 style={{ fontSize: '0.95rem', fontWeight: 700, color: 'var(--text-primary)', margin: 0 }}>
+              Purchase History
+            </h3>
+            <p style={{ fontSize: '0.74rem', color: 'var(--text-muted)', margin: '2px 0 0 0' }}>
+              {visibleHistory.length} transaction line(s) • {rangeLabel} • {department === 'ALL' ? 'All Departments' : department}
+            </p>
+          </div>
+
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+            <div style={{ position: 'relative' }}>
+              <Search size={13} color="var(--text-muted)" style={{ position: 'absolute', left: '9px', top: '9px' }} />
+              <input
+                type="text"
+                placeholder="Search item, ref, staff/guest..."
+                value={itemSearch}
+                onChange={(e) => setItemSearch(e.target.value)}
+                style={{
+                  fontSize: '0.76rem',
+                  padding: '5px 10px 5px 28px',
+                  borderRadius: '6px',
+                  border: '1px solid var(--border-color)',
+                  minWidth: '200px',
+                }}
+              />
+            </div>
+          </div>
+        </div>
+
+        <div style={{ overflowX: 'auto' }}>
+          <table className="ent-table" style={{ width: '100%' }}>
+            <thead>
+              <tr>
+                <th>Date / Time</th>
+                <th>Ref</th>
+                <th>Item</th>
+                <th>Dept</th>
+                <th style={{ textAlign: 'right' }}>Qty</th>
+                <th style={{ textAlign: 'right' }}>Revenue</th>
+                <th style={{ textAlign: 'right' }}>Inflow</th>
+                <th>Staff / Guest</th>
+                {isAdminUser && <th style={{ textAlign: 'right' }}>Action</th>}
+              </tr>
+            </thead>
+            <tbody>
+              {visibleHistory.length > 0 ? (
+                visibleHistory.map((row) => (
+                  <tr key={row.id}>
+                    <td style={{ fontSize: '0.74rem', color: 'var(--text-secondary)', whiteSpace: 'nowrap' }}>
+                      {new Date(row.timestamp).toLocaleString('en-NG', {
+                        month: 'short',
+                        day: 'numeric',
+                        hour: '2-digit',
+                        minute: '2-digit',
+                      })}
+                    </td>
+                    <td style={{ fontFamily: 'var(--font-mono)', fontSize: '0.74rem', fontWeight: 600 }}>
+                      {row.refNumber}
+                    </td>
+                    <td style={{ fontWeight: 600 }}>{row.itemName}</td>
+                    <td>
+                      <span className="badge badge-neutral">{row.department}</span>
+                    </td>
+                    <td style={{ textAlign: 'right', fontFamily: 'var(--font-mono)' }}>{row.quantity}</td>
+                    <td style={{ textAlign: 'right', fontFamily: 'var(--font-mono)' }}>{formatNaira(row.revenue)}</td>
+                    <td style={{ textAlign: 'right', fontFamily: 'var(--font-mono)', color: 'var(--emerald-text)', fontWeight: 600 }}>
+                      {formatNaira(row.inflow)}
+                    </td>
+                    <td style={{ fontSize: '0.76rem', color: 'var(--text-secondary)' }}>{row.actorName}</td>
+                    {isAdminUser && (
+                      <td style={{ textAlign: 'right' }}>
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteHistoryItem(row)}
+                          title={`Delete ${row.sourceType === 'ORDER' ? 'Order' : 'Folio'} ${row.refNumber}`}
+                          style={{
+                            padding: '4px 7px',
+                            borderRadius: '6px',
+                            border: '1px solid #FECACA',
+                            backgroundColor: '#FEF2F2',
+                            color: '#DC2626',
+                            cursor: 'pointer',
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                          }}
+                        >
+                          <Trash2 size={13} />
+                        </button>
+                      </td>
+                    )}
+                  </tr>
+                ))
+              ) : (
+                <tr>
+                  <td colSpan={isAdminUser ? 9 : 8} style={{ textAlign: 'center', padding: '28px 16px', color: 'var(--text-muted)' }}>
+                    {isLoading ? 'Loading purchase history...' : 'No purchase history records match your filters.'}
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      {/* 6. Daily Operational Submissions Table (with Admin Delete) */}
       <div
         style={{
           backgroundColor: 'var(--bg-surface)',
@@ -490,6 +760,7 @@ export default function DashboardView({ activeStaff }: { activeStaff: StaffUser 
                 <th>Cash Handover</th>
                 <th>Status</th>
                 <th style={{ textAlign: 'right' }}>Audited By</th>
+                {isAdminUser && <th style={{ textAlign: 'right' }}>Action</th>}
               </tr>
             </thead>
             <tbody>
@@ -504,7 +775,7 @@ export default function DashboardView({ activeStaff }: { activeStaff: StaffUser 
                         ? 'badge-danger'
                         : 'badge-warning';
                   return (
-                    <tr key={sheet.sheetId || sheet.id || sheet._id || String(Math.random())}>
+                    <tr key={sheet.sheetId || sheet.id || sheet._id}>
                       <td style={{ fontWeight: 600 }}>{sheet.date}</td>
                       <td>{sheet.managerName}</td>
                       <td>{sheet.rooms?.occupiedCount || 0} Rooms</td>
@@ -522,12 +793,33 @@ export default function DashboardView({ activeStaff }: { activeStaff: StaffUser 
                       <td style={{ textAlign: 'right', color: 'var(--text-muted)' }}>
                         {sheet.audit?.auditedBy || 'Pending'}
                       </td>
+                      {isAdminUser && (
+                        <td style={{ textAlign: 'right' }}>
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteSheet(sheet.sheetId, sheet.date)}
+                            title={`Delete sheet ${sheet.sheetId}`}
+                            style={{
+                              padding: '4px 7px',
+                              borderRadius: '6px',
+                              border: '1px solid #FECACA',
+                              backgroundColor: '#FEF2F2',
+                              color: '#DC2626',
+                              cursor: 'pointer',
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                            }}
+                          >
+                            <Trash2 size={13} />
+                          </button>
+                        </td>
+                      )}
                     </tr>
                   );
                 })
               ) : (
                 <tr>
-                  <td colSpan={7} style={{ textAlign: 'center', padding: '32px 16px', color: 'var(--text-muted)' }}>
+                  <td colSpan={isAdminUser ? 8 : 7} style={{ textAlign: 'center', padding: '32px 16px', color: 'var(--text-muted)' }}>
                     No daily operational sheets submitted yet.
                   </td>
                 </tr>

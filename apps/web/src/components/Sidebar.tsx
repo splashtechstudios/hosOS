@@ -111,6 +111,14 @@ export default function Sidebar({
   // Downsized Department Sections with Action Submenus
   const departmentSections: DepartmentSection[] = [
     {
+      key: 'overview',
+      name: 'Dashboard',
+      icon: LayoutDashboard,
+      submenus: [
+        { id: 'dashboard', label: 'Executive P&L Overview', icon: LayoutDashboard, highlight: true, tag: 'KPIs' },
+      ],
+    },
+    {
       key: 'operations',
       name: 'Resort Operations',
       icon: Hotel,
@@ -148,7 +156,6 @@ export default function Sidebar({
       name: 'Governance & Staff',
       icon: Building2,
       submenus: [
-        { id: 'dashboard', label: 'Executive P&L Overview', icon: LayoutDashboard, tag: 'KPIs' },
         { id: 'website-themes', label: 'Website Themes & Seasons', icon: Palette, tag: 'Themes' },
         { id: 'facilities-generators', label: 'Off-Grid Solar Microgrid', icon: Sun, tag: 'Pure Solar' },
         { id: 'onboarding-directory', label: 'Staff & Role Directory', icon: Users, tag: 'Atlas' },

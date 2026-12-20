@@ -3,6 +3,7 @@ import { connectToDatabase } from '@/lib/mongodb';
 import { MaintenanceTicket } from '@/models/MaintenanceTicket';
 import { Room } from '@/models/Room';
 import { AuditLog } from '@/models/AuditLog';
+import { getSessionFromRequest } from '@/lib/auth';
 
 export async function GET() {
   try {
@@ -137,6 +138,46 @@ export async function PATCH(req: NextRequest) {
     });
 
     return NextResponse.json({ success: true, ticket });
+  } catch (error: any) {
+    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+  }
+}
+
+export async function DELETE(req: NextRequest) {
+  try {
+    const session = getSessionFromRequest(req);
+    const { searchParams } = new URL(req.url);
+    const id = searchParams.get('id');
+    const ticketId = searchParams.get('ticketId');
+    const role = (session?.role || searchParams.get('role') || '').toUpperCase();
+
+    if (role !== 'SUPERADMIN' && role !== 'OWNER' && role !== 'ADMIN') {
+      return NextResponse.json(
+        { success: false, error: 'Unauthorized: Only Superadmin/Admin can delete maintenance tickets.' },
+        { status: 403 }
+      );
+    }
+
+    if (!id && !ticketId) {
+      return NextResponse.json({ success: false, error: 'Ticket id or ticketId is required.' }, { status: 400 });
+    }
+
+    await connectToDatabase();
+    let deleted = null;
+    if (id) {
+      try {
+        deleted = await MaintenanceTicket.findByIdAndDelete(id);
+      } catch (_) {}
+    }
+    if (!deleted && ticketId) {
+      deleted = await MaintenanceTicket.findOneAndDelete({ ticketId });
+    }
+
+    if (!deleted) {
+      return NextResponse.json({ success: false, error: 'Ticket not found.' }, { status: 404 });
+    }
+
+    return NextResponse.json({ success: true, message: `Maintenance ticket #${deleted.ticketId} deleted.` });
   } catch (error: any) {
     return NextResponse.json({ success: false, error: error.message }, { status: 500 });
   }

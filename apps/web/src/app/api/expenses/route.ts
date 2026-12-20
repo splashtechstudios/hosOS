@@ -2,6 +2,7 @@ import { NextResponse, NextRequest } from 'next/server';
 import { connectToDatabase } from '@/lib/mongodb';
 import { DailyOperationSheet } from '@/models/DailyOperationSheet';
 import { AuditLog } from '@/models/AuditLog';
+import { getSessionFromRequest } from '@/lib/auth';
 
 export const dynamic = 'force-dynamic';
 
@@ -141,6 +142,57 @@ export async function POST(req: NextRequest) {
     });
   } catch (err: any) {
     console.error('Error saving expense:', err);
+    return NextResponse.json({ success: false, error: err.message }, { status: 500 });
+  }
+}
+
+export async function DELETE(req: NextRequest) {
+  try {
+    const session = getSessionFromRequest(req);
+    const { searchParams } = new URL(req.url);
+    const date = searchParams.get('date') || getTodayIso();
+    const expenseId = searchParams.get('expenseId');
+    const type = searchParams.get('type');
+    const role = (session?.role || searchParams.get('role') || '').toUpperCase();
+
+    if (role !== 'SUPERADMIN' && role !== 'OWNER' && role !== 'ADMIN') {
+      return NextResponse.json(
+        { success: false, error: 'Unauthorized: Only Superadmin/Admin can delete expense items.' },
+        { status: 403 }
+      );
+    }
+
+    await connectToDatabase();
+    const sheet = await DailyOperationSheet.findOne({ date });
+    if (!sheet) {
+      return NextResponse.json({ success: false, error: 'Operation sheet for this date not found.' }, { status: 404 });
+    }
+
+    if (type === 'DIESEL') {
+      sheet.energyExpenses.generatorRunHours = 0;
+      sheet.energyExpenses.dieselLitresPurchased = 0;
+      sheet.energyExpenses.totalDieselCost = 0;
+    } else if (expenseId) {
+      sheet.energyExpenses.otherPettyExpenses = (sheet.energyExpenses.otherPettyExpenses || []).filter(
+        (e: any) => e.id !== expenseId && String(e._id) !== expenseId
+      );
+    } else {
+      return NextResponse.json({ success: false, error: 'expenseId or type=DIESEL is required.' }, { status: 400 });
+    }
+
+    const pettyTotal = (sheet.energyExpenses.otherPettyExpenses || []).reduce(
+      (sum: number, item: any) => sum + (Number(item.amount) || 0),
+      0
+    );
+    sheet.energyExpenses.totalExpenses = (sheet.energyExpenses.totalDieselCost || 0) + pettyTotal;
+    await sheet.save();
+
+    return NextResponse.json({
+      success: true,
+      message: 'Expense item deleted.',
+      energyExpenses: sheet.energyExpenses,
+    });
+  } catch (err: any) {
     return NextResponse.json({ success: false, error: err.message }, { status: 500 });
   }
 }

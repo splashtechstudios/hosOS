@@ -45,7 +45,7 @@ export default function NewReservationModal({
 
   const [selectedRoomNumber, setSelectedRoomNumber] = useState(rooms[0]?.roomNumber || '101');
   const [guestName, setGuestName] = useState('');
-  const [guestPhone, setGuestPhone] = useState('+234 ');
+  const [guestPhone, setGuestPhone] = useState('');
   const [guestEmail, setGuestEmail] = useState('');
   const [checkInDate, setCheckInDate] = useState(formatDateForInput(tomorrow));
   const [checkOutDate, setCheckOutDate] = useState(formatDateForInput(future));
@@ -359,14 +359,16 @@ export default function NewReservationModal({
 
             <div>
               <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '4px' }}>
-                Rate per Night (₦)
+                Rate per Night (₦ — Locked)
               </label>
               <input
                 type="number"
+                readOnly
+                disabled
                 value={ratePerNight}
-                onChange={(e) => setRatePerNight(Number(e.target.value))}
+                title="Room rate is locked to the room tariff"
                 className="ent-input"
-                style={{ width: '100%', fontFamily: 'var(--font-mono)', fontWeight: 700 }}
+                style={{ width: '100%', fontFamily: 'var(--font-mono)', fontWeight: 700, cursor: 'not-allowed', opacity: 0.85 }}
               />
             </div>
           </div>

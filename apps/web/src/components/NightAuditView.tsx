@@ -9,33 +9,59 @@ export default function NightAuditView({ activeStaff }: { activeStaff: StaffUser
   const { showConfirm, showSuccess, showFailed } = useFeedback();
   const [auditRunning, setAuditRunning] = useState(false);
   const [auditCompleted, setAuditCompleted] = useState(false);
+  const [isSendingFlash, setIsSendingFlash] = useState(false);
+  const [ownerEmail, setOwnerEmail] = useState(() => {
+    if (typeof window !== 'undefined') {
+      return localStorage.getItem('hosos_owner_report_email') || '';
+    }
+    return '';
+  });
   const [metrics, setMetrics] = useState({
     currentBusinessDate: new Date().toISOString().split('T')[0],
-    totalRoomsCount: 22,
+    totalRoomsCount: 0,
     occupiedRoomsCount: 0,
     occupancyRate: '0.0',
     adr: 0,
     revPar: 0,
     roomRevenue: 0,
-    foodRevenue: 0,
+    roomInflow: 0,
+    kitchenRevenue: 0,
+    kitchenInflow: 0,
+    barRevenue: 0,
+    barInflow: 0,
     grossRevenue: 0,
+    totalInflow: 0,
   });
 
   const fetchNightAuditStatus = async () => {
     try {
-      const res = await fetch('/api/night-audit');
-      const data = await res.json();
+      const [auditRes, reportRes] = await Promise.all([
+        fetch('/api/night-audit'),
+        fetch('/api/dashboard/report?range=DAILY'),
+      ]);
+      const data = await auditRes.json();
+      const report = await reportRes.json();
+      const depts = report.summary?.departments || [];
+      const roomsDept = depts.find((d: any) => d.key === 'ROOMS') || {};
+      const kitchenDept = depts.find((d: any) => d.key === 'KITCHEN') || {};
+      const barDept = depts.find((d: any) => d.key === 'BAR') || {};
+
       if (data.success) {
         setMetrics({
           currentBusinessDate: data.currentBusinessDate || new Date().toISOString().split('T')[0],
-          totalRoomsCount: data.totalRoomsCount || 22,
-          occupiedRoomsCount: data.occupiedRoomsCount || 0,
+          totalRoomsCount: report.summary?.totalRoomsCount ?? data.totalRoomsCount ?? 0,
+          occupiedRoomsCount: report.summary?.occupiedRoomsCount ?? data.occupiedRoomsCount ?? 0,
           occupancyRate: data.occupancyRate || '0.0',
-          adr: data.adr || 0,
-          revPar: data.revPar || 0,
-          roomRevenue: data.roomRevenue || 0,
-          foodRevenue: data.foodRevenue || 0,
-          grossRevenue: data.grossRevenue || 0,
+          adr: report.summary?.adr ?? data.adr ?? 0,
+          revPar: report.summary?.revPar ?? data.revPar ?? 0,
+          roomRevenue: roomsDept.revenue ?? data.roomRevenue ?? 0,
+          roomInflow: roomsDept.inflow ?? 0,
+          kitchenRevenue: kitchenDept.revenue ?? 0,
+          kitchenInflow: kitchenDept.inflow ?? 0,
+          barRevenue: barDept.revenue ?? 0,
+          barInflow: barDept.inflow ?? 0,
+          grossRevenue: report.summary?.totalRevenue ?? data.grossRevenue ?? 0,
+          totalInflow: report.summary?.totalInflow ?? 0,
         });
       }
     } catch (_) {}
@@ -71,6 +97,17 @@ export default function NightAuditView({ activeStaff }: { activeStaff: StaffUser
           if (data.success) {
             setAuditCompleted(true);
             fetchNightAuditStatus();
+            if (isAutoSendEnabled) {
+              fetch('/api/night-audit/flash-report', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  staffName: activeStaff?.name,
+                  recipientEmail: ownerEmail || undefined,
+                  whatsappPhone: whatsappNumber || undefined,
+                }),
+              }).catch(() => {});
+            }
             showSuccess(
               'Night Audit Rollover Completed Successfully!',
               data.message,
@@ -122,34 +159,73 @@ export default function NightAuditView({ activeStaff }: { activeStaff: StaffUser
 📊 *HOTEL OCCUPANCY & ROOMS*
 • Rooms Occupied: ${metrics.occupiedRoomsCount} / ${metrics.totalRoomsCount} (${metrics.occupancyRate}%)
 • ADR: ${formatNaira(metrics.adr)} | RevPAR: ${formatNaira(metrics.revPar)}
-• Total Room Revenue: ${formatNaira(metrics.roomRevenue)}
+• Rooms Revenue: ${formatNaira(metrics.roomRevenue)} | Inflow: ${formatNaira(metrics.roomInflow)}
 
 🍽️ *FOOD & BEVERAGE*
-• Restaurant & Meal Orders: ${formatNaira(metrics.foodRevenue)}
-• Main Bar & Drinks: ₦0
-• Room Service Extra Charges: ₦0
-• *Total F&B Revenue:* ${formatNaira(metrics.foodRevenue)}
+• Kitchen & Dining: ${formatNaira(metrics.kitchenRevenue)} (Inflow: ${formatNaira(metrics.kitchenInflow)})
+• Main Bar & Drinks: ${formatNaira(metrics.barRevenue)} (Inflow: ${formatNaira(metrics.barInflow)})
+• *Total F&B Revenue:* ${formatNaira(metrics.kitchenRevenue + metrics.barRevenue)}
 
-💰 *COLLECTIONS & MONEY INTAKE*
-• Cash Collected (Safe/Till): ₦0
-• POS Card Terminals: ₦0
-• Bank Transfers (Verified): ₦0
-• *Cash-Up Variance:* ₦0.00 (Zero discrepancy)
+💰 *TOTALS & INFLOW*
+• *Gross Revenue:* ${formatNaira(metrics.grossRevenue)}
+• *Total Inflow Collected:* ${formatNaira(metrics.totalInflow)}
 
 ☀️ *GREEN OFF-GRID SOLAR & BESS BATTERY (100% PURE SOLAR)*
-• Solar PV Generation: 412.5 kWh Harvested
-• BESS Battery SoC: 92% State of Charge (Nominal)
-• Diesel / Generator Fuel: 0 Litres (₦0 OPEX — 100% Solar Eco-Resort)
+• Status: 100% Solar Eco-Resort (Zero Diesel Burn)
 
 ✅ Night Audit Locked. Operating Shifts Closed. Ready for Day Rollover.`;
 
+  const handleUpdateOwnerEmail = (val: string) => {
+    setOwnerEmail(val);
+    if (typeof window !== 'undefined') {
+      localStorage.setItem('hosos_owner_report_email', val);
+    }
+  };
+
+  const handleManualFlashDispatch = async () => {
+    setIsSendingFlash(true);
+    try {
+      const res = await fetch('/api/night-audit/flash-report', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          staffName: activeStaff?.name,
+          recipientEmail: ownerEmail || undefined,
+          whatsappPhone: whatsappNumber || undefined,
+        }),
+      });
+      const data = await res.json();
+      if (data.success) {
+        showSuccess(
+          'Flash Report Dispatched!',
+          `Report logged & sent via: ${(data.deliveredVia || []).join(', ')}.`,
+          'You can also send via WhatsApp Web using the green WhatsApp button.'
+        );
+      } else {
+        showFailed('Dispatch Failed', data.error || 'Could not dispatch flash report.');
+      }
+    } catch (err: any) {
+      showFailed('Network Error', err.message);
+    } finally {
+      setIsSendingFlash(false);
+    }
+  };
+
   const handleSendWhatsApp = () => {
+    fetch('/api/night-audit/flash-report', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        staffName: activeStaff?.name,
+        whatsappPhone: whatsappNumber || undefined,
+      }),
+    }).catch(() => {});
     const waUrl = `https://wa.me/${cleanPhone}?text=${encodeURIComponent(flashReportText)}`;
     window.open(waUrl, '_blank');
     showSuccess(
       'WhatsApp Flash Report Dispatched!',
       `Daily report forwarded to Super Admin at ${whatsappNumber}.`,
-      'Automated WhatsApp Cloud API message formatted and sent.'
+      'Flash report logged to audit trail and opened in WhatsApp.'
     );
   };
 
@@ -241,7 +317,7 @@ export default function NightAuditView({ activeStaff }: { activeStaff: StaffUser
             {formatNaira(metrics.grossRevenue)}
           </div>
           <div style={{ fontSize: '0.75rem', color: 'var(--emerald-primary)', marginTop: '2px' }}>
-            Rooms ({metrics.grossRevenue > 0 ? Math.round((metrics.roomRevenue / metrics.grossRevenue) * 100) : 0}%) • F&B ({metrics.grossRevenue > 0 ? Math.round((metrics.foodRevenue / metrics.grossRevenue) * 100) : 0}%) • Events (0%)
+            Inflow: {formatNaira(metrics.totalInflow)} • Rooms ({metrics.grossRevenue > 0 ? Math.round((metrics.roomRevenue / metrics.grossRevenue) * 100) : 0}%) • F&amp;B ({metrics.grossRevenue > 0 ? Math.round(((metrics.kitchenRevenue + metrics.barRevenue) / metrics.grossRevenue) * 100) : 0}%)
           </div>
         </div>
       </div>
@@ -261,9 +337,37 @@ export default function NightAuditView({ activeStaff }: { activeStaff: StaffUser
             </div>
           </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '6px', background: 'var(--bg-secondary)', padding: '6px 12px', borderRadius: '8px', border: '1px solid var(--border-color)' }}>
-              <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: 700 }}>Recipient:</span>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+            <label style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-secondary)', cursor: 'pointer' }}>
+              <input
+                type="checkbox"
+                checked={isAutoSendEnabled}
+                onChange={(e) => setIsAutoSendEnabled(e.target.checked)}
+              />
+              Auto-send on Audit Close
+            </label>
+
+            <div style={{ display: 'flex', alignItems: 'center', gap: '6px', background: 'var(--bg-secondary)', padding: '6px 10px', borderRadius: '8px', border: '1px solid var(--border-color)' }}>
+              <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: 700 }}>Email:</span>
+              <input
+                type="email"
+                value={ownerEmail}
+                onChange={(e) => handleUpdateOwnerEmail(e.target.value)}
+                placeholder="owner@osiekaresort.ng"
+                style={{
+                  border: 'none',
+                  background: 'transparent',
+                  fontWeight: 600,
+                  fontSize: '0.8rem',
+                  color: 'var(--text-primary)',
+                  outline: 'none',
+                  width: '165px',
+                }}
+              />
+            </div>
+
+            <div style={{ display: 'flex', alignItems: 'center', gap: '6px', background: 'var(--bg-secondary)', padding: '6px 10px', borderRadius: '8px', border: '1px solid var(--border-color)' }}>
+              <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: 700 }}>WhatsApp:</span>
               <input
                 type="text"
                 value={whatsappNumber}
@@ -277,10 +381,21 @@ export default function NightAuditView({ activeStaff }: { activeStaff: StaffUser
                   color: 'var(--text-primary)',
                   fontFamily: 'var(--font-mono)',
                   outline: 'none',
-                  width: '140px',
+                  width: '130px',
                 }}
               />
             </div>
+
+            <button
+              type="button"
+              disabled={isSendingFlash}
+              onClick={handleManualFlashDispatch}
+              className="btn-secondary"
+              style={{ gap: '6px', padding: '8px 14px', fontSize: '0.8rem' }}
+            >
+              <Send size={14} />
+              <span>{isSendingFlash ? 'Sending...' : 'Send Report Now'}</span>
+            </button>
 
             <button
               type="button"
@@ -289,7 +404,7 @@ export default function NightAuditView({ activeStaff }: { activeStaff: StaffUser
               style={{ backgroundColor: '#25D366', borderColor: '#25D366', color: '#FFFFFF', gap: '8px', padding: '8px 16px' }}
             >
               <Send size={15} />
-              <span>Send WhatsApp Report Now</span>
+              <span>Send WhatsApp Now</span>
             </button>
           </div>
         </div>

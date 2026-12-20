@@ -1,6 +1,7 @@
 import { NextResponse, NextRequest } from 'next/server';
 import { connectToDatabase } from '@/lib/mongodb';
 import { AuditLog } from '@/models/AuditLog';
+import { getSessionFromRequest } from '@/lib/auth';
 
 export const dynamic = 'force-dynamic';
 import { Folio } from '@/models/Folio';
@@ -137,6 +138,36 @@ export async function POST(
     });
   } catch (error: any) {
     console.error('Error appending audit log:', error);
+    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+  }
+}
+
+export async function DELETE(req: NextRequest) {
+  try {
+    const session = getSessionFromRequest(req);
+    const { searchParams } = new URL(req.url);
+    const logId = searchParams.get('logId');
+    const role = (session?.role || searchParams.get('role') || '').toUpperCase();
+
+    if (role !== 'SUPERADMIN' && role !== 'OWNER' && role !== 'ADMIN') {
+      return NextResponse.json(
+        { success: false, error: 'Unauthorized: Only Superadmin/Admin can delete audit log entries.' },
+        { status: 403 }
+      );
+    }
+
+    if (!logId) {
+      return NextResponse.json({ success: false, error: 'logId is required.' }, { status: 400 });
+    }
+
+    await connectToDatabase();
+    const deleted = await AuditLog.findByIdAndDelete(logId);
+    if (!deleted) {
+      return NextResponse.json({ success: false, error: 'Audit log entry not found.' }, { status: 404 });
+    }
+
+    return NextResponse.json({ success: true, message: 'Audit log entry deleted.' });
+  } catch (error: any) {
     return NextResponse.json({ success: false, error: error.message }, { status: 500 });
   }
 }
