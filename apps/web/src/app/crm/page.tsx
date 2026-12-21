@@ -7,6 +7,7 @@ import LoginView from '@/components/LoginView';
 import DashboardView from '@/components/DashboardView';
 import NightAuditView from '@/components/NightAuditView';
 import LossPreventionView from '@/components/LossPreventionView';
+import SystemAuditLogView from '@/components/SystemAuditLogView';
 import CRMView from '@/components/CRMView';
 import RoomAuditView from '@/components/RoomAuditView';
 import FrontDeskView from '@/components/FrontDeskView';
@@ -36,7 +37,6 @@ import {
 } from '@/components/ActionModals';
 import {
   INITIAL_STAFF,
-  INITIAL_ROOMS,
   ROOM_204_TIMELINE,
   ROOM_204_CONSUMPTION_STATS,
   ENTERPRISE_ORG,
@@ -99,8 +99,18 @@ function HosOSAppInner() {
 
   // Staff and Data State
   const [staffList, setStaffList] = useState<StaffUser[]>(INITIAL_STAFF);
-  const [rooms, setRooms] = useState<Room[]>(INITIAL_ROOMS);
-  const [selectedRoom, setSelectedRoom] = useState<Room>(INITIAL_ROOMS[5]); // Room 204
+  const [rooms, setRooms] = useState<Room[]>([]);
+  const [selectedRoom, setSelectedRoom] = useState<Room>({
+    id: 'loading',
+    roomNumber: '...',
+    roomTypeId: 'standard',
+    roomTypeName: 'Standard Room',
+    floor: 1,
+    rackRatePerNight: 0,
+    status: 'VACANT_CLEAN',
+    amenities: [],
+    occupancyHistory: [],
+  });
   const [timeline, setTimeline] = useState<RoomTimelineItem[]>(ROOM_204_TIMELINE);
   const [consumptionStats, setConsumptionStats] = useState(ROOM_204_CONSUMPTION_STATS);
 
@@ -114,7 +124,17 @@ function HosOSAppInner() {
   const [isCheckOutModalOpen, setIsCheckOutModalOpen] = useState(false);
   const [isReservationModalOpen, setIsReservationModalOpen] = useState(false);
   const [isExpenseModalOpen, setIsExpenseModalOpen] = useState(false);
-  const [targetRoom, setTargetRoom] = useState<Room>(INITIAL_ROOMS[0]);
+  const [targetRoom, setTargetRoom] = useState<Room>({
+    id: 'loading',
+    roomNumber: '...',
+    roomTypeId: 'standard',
+    roomTypeName: 'Standard Room',
+    floor: 1,
+    rackRatePerNight: 0,
+    status: 'VACANT_CLEAN',
+    amenities: [],
+    occupancyHistory: [],
+  });
 
   // Mobile responsiveness states
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
@@ -816,6 +836,10 @@ function HosOSAppInner() {
 
               {currentView === 'loss-prevention' && (
                 <LossPreventionView activeStaff={currentUser} />
+              )}
+
+              {currentView === 'system-audit' && (
+                <SystemAuditLogView activeStaff={currentUser} />
               )}
 
               {/* Guest & Corporate CRM */}

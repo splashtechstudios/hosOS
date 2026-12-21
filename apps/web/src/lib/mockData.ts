@@ -472,35 +472,7 @@ const OSIEKA_BLOCKS = [
   { block: 'Block C4', floor: 1, defaultTier: 'VIP' as const },
 ];
 
-export const INITIAL_ROOMS: Room[] = OSIEKA_BLOCKS.flatMap(({ block, floor, defaultTier }) =>
-  [1, 2].map((roomIdx) => {
-    const roomNumber = `${block} Room ${roomIdx}`;
-    const isVip = defaultTier === 'VIP';
-    const slug = roomNumber.toLowerCase().replace(/\s+/g, '-');
-
-    return {
-      id: `room-${slug}`,
-      roomNumber,
-      blockName: block,
-      roomTypeId: isVip ? 'vip' : 'standard',
-      roomTypeName: isVip ? 'Executive VIP Suite' : 'Standard Room',
-      customName: isVip ? 'Executive VIP Suite' : 'Standard Room',
-      description: isVip ? VIP_SUITE_DESCRIPTION : STANDARD_ROOM_DESCRIPTION,
-      colorTag: isVip ? '#D97706' : '#059669',
-      colorBg: isVip ? '#FFFBEB' : '#ECFDF5',
-      floor,
-      rackRatePerNight: isVip ? 15000 : 10000,
-      status: 'VACANT_CLEAN' as const,
-      currentGuestName: undefined,
-      currentReservationId: undefined,
-      currentFolioId: undefined,
-      lastCleanedAt: new Date().toISOString(),
-      lastCleanedByStaffName: 'Housekeeping Lead',
-      amenities: isVip ? [...VIP_SUITE_AMENITIES] : [...STANDARD_ROOM_AMENITIES],
-      occupancyHistory: [],
-    };
-  })
-);
+export const INITIAL_ROOMS: Room[] = [];
 
 // Room Comprehensive 360° Timeline Activity Feed (Clean Baseline)
 export const ROOM_204_TIMELINE: RoomTimelineItem[] = [];

@@ -232,6 +232,22 @@ export async function DELETE(req: NextRequest) {
       return NextResponse.json({ success: false, error: 'Order not found.' }, { status: 404 });
     }
 
+    try {
+      await AuditLog.create({
+        roomNumber: deleted.roomNumber || 'POS-OUTLET',
+        category: 'SYSTEM',
+        headline: `POS Order Deleted (#${deleted.orderNumber})`,
+        details: `Order #${deleted.orderNumber} (₦${Number(deleted.total || 0).toLocaleString()}) deleted by ${session?.name || 'Administrator'}.`,
+        amount: deleted.total,
+        actor: {
+          staffId: session?.userId || 'admin-action',
+          staffName: session?.name || 'Administrator',
+          role: role || 'SUPERADMIN',
+        },
+        timestamp: new Date().toISOString(),
+      });
+    } catch (_) {}
+
     return NextResponse.json({
       success: true,
       message: `Order #${deleted.orderNumber} deleted.`,

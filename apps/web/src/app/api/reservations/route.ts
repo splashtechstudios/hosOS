@@ -507,6 +507,21 @@ export async function DELETE(req: NextRequest) {
       return NextResponse.json({ success: false, error: 'Reservation not found.' }, { status: 404 });
     }
 
+    try {
+      await AuditLog.create({
+        roomNumber: deleted.roomNumber || 'RESERVATIONS',
+        category: 'SYSTEM',
+        headline: `Reservation Deleted (#${deleted.reservationNumber})`,
+        details: `Reservation for ${deleted.guestName} deleted by ${session?.name || 'Administrator'}.`,
+        actor: {
+          staffId: session?.userId || 'admin-action',
+          staffName: session?.name || 'Administrator',
+          role: role || 'SUPERADMIN',
+        },
+        timestamp: new Date().toISOString(),
+      });
+    } catch (_) {}
+
     return NextResponse.json({
       success: true,
       message: `Reservation #${deleted.reservationNumber} deleted.`,

@@ -138,10 +138,15 @@ async function buildAndDispatchFlashReport(options: {
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({
-          from: process.env.RESEND_FROM_EMAIL || 'Osieka Resort <reports@osiekaresort.com.ng>',
+          from: process.env.RESEND_FROM_EMAIL || 'onboarding@resend.dev',
           to: [emailTarget],
           subject: `Osieka Resort Daily Flash Report — ${todayStr}`,
           text: reportText.replace(/\*/g, ''),
+          html: `<div style="font-family:monospace,sans-serif;white-space:pre-wrap;line-height:1.6;">${reportText
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/\*(.*?)\*/g, '<strong>$1</strong>')}</div>`,
         }),
       });
       if (emailRes.ok) {

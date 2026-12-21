@@ -1,6 +1,7 @@
 import { NextResponse, NextRequest } from 'next/server';
 import { connectToDatabase } from '@/lib/mongodb';
 import { Folio } from '@/models/Folio';
+import { AuditLog } from '@/models/AuditLog';
 import { getSessionFromRequest } from '@/lib/auth';
 
 export const dynamic = 'force-dynamic';
@@ -59,6 +60,22 @@ export async function DELETE(req: NextRequest) {
     if (!deleted) {
       return NextResponse.json({ success: false, error: 'Folio not found.' }, { status: 404 });
     }
+
+    try {
+      await AuditLog.create({
+        roomNumber: deleted.roomNumber || 'FRONT-DESK',
+        category: 'SYSTEM',
+        headline: `Guest Folio Deleted (#${deleted.folioNumber})`,
+        details: `Folio #${deleted.folioNumber} for ${deleted.guestName} deleted by ${session?.name || 'Administrator'}.`,
+        amount: deleted.totalCharges,
+        actor: {
+          staffId: session?.userId || 'admin-action',
+          staffName: session?.name || 'Administrator',
+          role: role || 'SUPERADMIN',
+        },
+        timestamp: new Date().toISOString(),
+      });
+    } catch (_) {}
 
     return NextResponse.json({
       success: true,

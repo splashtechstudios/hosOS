@@ -457,6 +457,18 @@ export async function DELETE(req: NextRequest) {
     try {
       await connectToDatabase();
       await RoomModel.deleteOne({ roomNumber });
+      await AuditLog.create({
+        roomNumber,
+        category: 'SYSTEM',
+        headline: `Room Deleted: ${roomNumber}`,
+        details: `Room "${roomNumber}" permanently deleted from inventory.`,
+        actor: {
+          staffId: 'admin-action',
+          staffName: searchParams.get('actorName') || 'Administrator',
+          role: role || 'SUPERADMIN',
+        },
+        timestamp: new Date().toISOString(),
+      });
     } catch (_) {}
 
     return NextResponse.json({

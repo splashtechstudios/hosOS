@@ -9,6 +9,7 @@ import { NightAuditRecord } from '@/models/NightAuditRecord';
 import { Room } from '@/models/Room';
 import { DynamicMenuItem } from '@/models/DynamicMenuItem';
 import { ServiceItem } from '@/models/ServiceItem';
+import { Reservation } from '@/models/Reservation';
 
 export const dynamic = 'force-dynamic';
 
@@ -43,8 +44,14 @@ export async function POST(req: NextRequest) {
       hallsReset: 0,
       menuItemsPurged: 0,
       servicesPurged: 0,
+      reservationsPurged: 0,
       auditLogsPurged: 0,
     };
+
+    if (isTarget('RESERVATIONS')) {
+      const deletedReservations = await Reservation.deleteMany({});
+      summary.reservationsPurged = deletedReservations.deletedCount || 0;
+    }
 
     // 1. Orders / POS (Kitchen & Bar Outlets)
     if (isTarget('ORDERS_POS')) {

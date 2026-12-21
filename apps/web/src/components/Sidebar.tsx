@@ -149,6 +149,7 @@ export default function Sidebar({
         { id: 'accountant-audit', label: 'Audit & Reconciliation Desk', icon: FileText, highlight: true, tag: 'Sage Core' },
         { id: 'night-audit', label: 'Night Audit & Flash', icon: DollarSign, tag: 'Rollover' },
         { id: 'loss-prevention', label: 'Loss Prevention Watchlist', icon: ShieldAlert, tag: 'Audit' },
+        { id: 'system-audit', label: 'System Audit Log', icon: ShieldCheck, tag: 'All Logs' },
       ],
     },
     {
