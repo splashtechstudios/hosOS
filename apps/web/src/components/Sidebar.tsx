@@ -37,7 +37,7 @@ import {
   X
 } from 'lucide-react';
 import { StaffUser } from '@hosos/types';
-import { ENTERPRISE_ORG } from '@/lib/mockData';
+import { ENTERPRISE_ORG } from '@/lib/resortConfig';
 import { canAccessView, hasPermission } from '@/lib/rbac';
 import { useCRMTheme } from '@/components/CRMThemeProvider';
 

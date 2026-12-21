@@ -20,7 +20,6 @@ import {
   Trash2,
 } from 'lucide-react';
 import { GuestProfile, CorporateDeal, StaffUser, CRMDealStage } from '@hosos/types';
-import { INITIAL_GUEST_PROFILES, INITIAL_CORPORATE_DEALS } from '@/lib/mockData';
 import { LiveReservationItem } from '@/components/HospitalityHubView';
 import { useFeedback } from '@/context/FeedbackContext';
 
@@ -40,8 +39,8 @@ export default function CRMView({
     }
   }, [defaultTab]);
 
-  const [guestList, setGuestList] = useState<GuestProfile[]>(INITIAL_GUEST_PROFILES);
-  const [dealList, setDealList] = useState<CorporateDeal[]>(INITIAL_CORPORATE_DEALS);
+  const [guestList, setGuestList] = useState<GuestProfile[]>([]);
+  const [dealList, setDealList] = useState<CorporateDeal[]>([]);
   const [reservations, setReservations] = useState<LiveReservationItem[]>([]);
   const [isLoadingReservations, setIsLoadingReservations] = useState(true);
   const [updatingResId, setUpdatingResId] = useState<string | null>(null);

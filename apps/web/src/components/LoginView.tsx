@@ -9,7 +9,7 @@ import {
 } from 'lucide-react';
 import { StaffUser, UserRole } from '@hosos/types';
 import { useFeedback } from '@/context/FeedbackContext';
-import { ENTERPRISE_ORG } from '@/lib/mockData';
+import { ENTERPRISE_ORG } from '@/lib/resortConfig';
 import { useCRMTheme } from '@/components/CRMThemeProvider';
 import { LottieAnimation } from '@/components/LottieAnimation';
 

@@ -20,13 +20,13 @@ import {
   Lock
 } from 'lucide-react';
 import { StaffUser, StaffOnboardingRecord, DepartmentType, UserRole } from '@hosos/types';
-import { ENTERPRISE_ORG, INITIAL_STAFF_ONBOARDING, INITIAL_STAFF } from '@/lib/mockData';
+import { ENTERPRISE_ORG } from '@/lib/resortConfig';
 import { useFeedback } from '@/context/FeedbackContext';
 import { hasPermission } from '@/lib/rbac';
 
 export default function StaffOnboardingView({ activeStaff }: { activeStaff: StaffUser }) {
   const { showSuccess, showFailed, showConfirm } = useFeedback();
-  const [onboardingList, setOnboardingList] = useState<StaffOnboardingRecord[]>(INITIAL_STAFF_ONBOARDING);
+  const [onboardingList, setOnboardingList] = useState<StaffOnboardingRecord[]>([]);
   const [isWizardOpen, setIsWizardOpen] = useState(false);
 
   const [, setRbacTick] = useState(0);

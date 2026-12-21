@@ -1,5 +1,5 @@
 import { UserRole, AppPermission, RoleRBACDefinition } from '@hosos/types';
-import { RBAC_ROLE_DEFINITIONS } from './mockData';
+import { RBAC_ROLE_DEFINITIONS } from './resortConfig';
 
 export type ExtendedRole = UserRole | 'ADMIN';
 

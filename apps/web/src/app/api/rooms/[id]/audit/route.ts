@@ -85,15 +85,17 @@ export async function GET(
       consumptionStats: Array.from(consumptionMap.values()),
     });
   } catch (error: any) {
-    console.warn('MongoDB query failed in /api/rooms/[id]/audit, falling back to local audit registry:', error.message);
-    const { ROOM_204_TIMELINE, ROOM_204_CONSUMPTION_STATS } = await import('@/lib/mockData');
-    return NextResponse.json({
-      success: true,
-      fallback: true,
-      roomNumber: roomIdentifier,
-      timeline: ROOM_204_TIMELINE,
-      consumptionStats: ROOM_204_CONSUMPTION_STATS,
-    });
+    console.error('MongoDB query failed in /api/rooms/[id]/audit:', error.message);
+    return NextResponse.json(
+      {
+        success: false,
+        roomNumber: roomIdentifier,
+        timeline: [],
+        consumptionStats: [],
+        error: error.message,
+      },
+      { status: 500 }
+    );
   }
 }
 

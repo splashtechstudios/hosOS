@@ -31,7 +31,7 @@ import {
   AlertTriangle,
 } from 'lucide-react';
 import { StaffUser, UserRole, AppPermission, RoleRBACDefinition } from '@hosos/types';
-import { RBAC_ROLE_DEFINITIONS, INITIAL_STAFF } from '@/lib/mockData';
+import { RBAC_ROLE_DEFINITIONS } from '@/lib/resortConfig';
 import { VIEW_TITLES, RBAC_STORAGE_KEY, hasPermission } from '@/lib/rbac';
 import { useFeedback } from '@/context/FeedbackContext';
 
@@ -74,7 +74,7 @@ export default function RBACView({
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
 
   // == User-level overrides state ==
-  const [staffList, setStaffList] = useState<StaffUser[]>(INITIAL_STAFF);
+  const [staffList, setStaffList] = useState<StaffUser[]>([]);
   const [userOverrides, setUserOverrides] = useState<Record<string, { grantedPermissions: AppPermission[]; deniedPermissions: AppPermission[]; allowedViews: string[]; elevatedRole?: UserRole }>>({});
   const [selectedUserId, setSelectedUserId] = useState<string | null>(null);
   const [userSearch, setUserSearch] = useState('');

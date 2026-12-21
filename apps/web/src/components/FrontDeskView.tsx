@@ -10,7 +10,7 @@ import {
   STANDARD_ROOM_DESCRIPTION,
   VIP_SUITE_AMENITIES,
   VIP_SUITE_DESCRIPTION,
-} from '@/lib/mockData';
+} from '@/lib/resortConfig';
 import {
   getEnableBlocksSetting,
   cleanRoomNumberString,

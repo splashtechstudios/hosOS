@@ -35,12 +35,7 @@ import {
   AddPaymentModal,
   ChangeStatusModal,
 } from '@/components/ActionModals';
-import {
-  INITIAL_STAFF,
-  ROOM_204_TIMELINE,
-  ROOM_204_CONSUMPTION_STATS,
-  ENTERPRISE_ORG,
-} from '@/lib/mockData';
+import { ENTERPRISE_ORG } from '@/lib/resortConfig';
 import { Room, StaffUser, RoomTimelineItem, RoomStatus, UserRole, PaymentMethod, SplitPaymentDetail } from '@hosos/types';
 import { Clock, ShieldCheck, Database, LogOut, Lock, ShieldAlert, Hotel, Calendar, UtensilsCrossed, LayoutDashboard, Menu } from 'lucide-react';
 import { canAccessView, getDefaultViewForRole, VIEW_TITLES, isSidebarEnabledForRole } from '@/lib/rbac';
@@ -98,7 +93,7 @@ function HosOSAppInner() {
   }, []);
 
   // Staff and Data State
-  const [staffList, setStaffList] = useState<StaffUser[]>(INITIAL_STAFF);
+  const [staffList, setStaffList] = useState<StaffUser[]>([]);
   const [rooms, setRooms] = useState<Room[]>([]);
   const [selectedRoom, setSelectedRoom] = useState<Room>({
     id: 'loading',
@@ -111,8 +106,8 @@ function HosOSAppInner() {
     amenities: [],
     occupancyHistory: [],
   });
-  const [timeline, setTimeline] = useState<RoomTimelineItem[]>(ROOM_204_TIMELINE);
-  const [consumptionStats, setConsumptionStats] = useState(ROOM_204_CONSUMPTION_STATS);
+  const [timeline, setTimeline] = useState<RoomTimelineItem[]>([]);
+  const [consumptionStats, setConsumptionStats] = useState<any[]>([]);
 
   // Modals state
   const [isAddStaffModalOpen, setIsAddStaffModalOpen] = useState(false);

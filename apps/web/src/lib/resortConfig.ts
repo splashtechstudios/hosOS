@@ -1,15 +1,4 @@
-import {
-  StaffUser,
-  Room,
-  MaintenanceTicket,
-  GeneratorRunLog,
-  RoomTimelineItem,
-  GuestProfile,
-  CorporateDeal,
-  StaffOnboardingRecord,
-  RoleRBACDefinition,
-  UserRole
-} from '@hosos/types';
+import { RoleRBACDefinition } from '@hosos/types';
 
 export const ENTERPRISE_ORG = {
   name: 'Osieka Luxury Resort & Convention Centre',
@@ -27,40 +16,6 @@ export const ENTERPRISE_ORG = {
   ],
 };
 
-export const INITIAL_STAFF: StaffUser[] = [
-  {
-    id: 'staff-01',
-    name: 'Engnr Omole',
-    email: 'admin@osiekaresort.ng',
-    role: 'SUPERADMIN',
-    pinCodeHash: '1001',
-    department: 'EXECUTIVE',
-    isActive: true,
-    createdAt: '2026-01-10T08:00:00Z',
-  },
-  {
-    id: 'staff-02',
-    name: 'Ahmed Manager',
-    email: 'manager@osiekaresort.ng',
-    role: 'MANAGER',
-    pinCodeHash: '2002',
-    department: 'OPERATIONS',
-    isActive: true,
-    createdAt: '2026-02-01T08:00:00Z',
-  },
-  {
-    id: 'staff-03',
-    name: 'Victoria Omole',
-    email: 'accountant@osiekaresort.ng',
-    role: 'ACCOUNTANT',
-    pinCodeHash: '9009',
-    department: 'FINANCE_AUDIT',
-    isActive: true,
-    createdAt: '2026-02-15T08:00:00Z',
-  },
-];
-
-// Enterprise RBAC Matrix Definitions
 // Enterprise RBAC Matrix Definitions
 export const RBAC_ROLE_DEFINITIONS: RoleRBACDefinition[] = [
   {
@@ -73,35 +28,26 @@ export const RBAC_ROLE_DEFINITIONS: RoleRBACDefinition[] = [
     dataScope: 'ALL_RESORT_DATA',
     allowedViews: [
       'dashboard', 'daily-operations', 'accountant-audit', 'front-desk', 'room-audit',
-      'pos', 'halls-services', 'facilities-generators', 'night-audit', 'loss-prevention', 'onboarding-directory', 'rbac-matrix'
+      'pos', 'halls-services', 'facilities-generators', 'night-audit', 'loss-prevention', 'system-audit', 'onboarding-directory', 'rbac-matrix',
     ],
     permissions: [
-      // Rooms
       'rooms.audit.view', 'rooms.status.override', 'rooms.checkin', 'rooms.checkout',
       'rooms.customize', 'rooms.create', 'rooms.manage_amenities', 'rooms.delete',
-      // Reservations
       'reservations.view', 'reservations.create', 'reservations.followup',
       'reservations.confirm_payment', 'reservations.cancel',
-      // Kitchen & Food Menu
       'orders.create', 'orders.increment', 'orders.remove_cart_item',
       'menu.food.create', 'menu.food.edit',
-      // Note: 'menu.food.delete' and 'menu.drink.delete' can be toggled ON/OFF individually in RBAC Matrix
-      // Bar & Drink Menu
       'orders.bar.create', 'menu.drink.create', 'menu.drink.edit',
-      // POS Billing & Pricing
       'menu.manage', 'prices.override', 'discounts.approve', 'voids.execute',
       'cash.receive', 'orders.charge_room', 'payment.split',
-      // Halls & Venues
       'halls.book', 'halls.checkin', 'halls.checkout', 'halls.mark_clean',
       'halls.manage', 'halls.create', 'halls.edit', 'halls.delete',
-      // Ancillary Services
       'services.order', 'services.status_update', 'services.manage', 'services.create', 'services.edit', 'services.delete',
-      // Finance, Solar & Governance
       'maintenance.raise', 'maintenance.signoff', 'reports.export',
       'users.onboard', 'users.manage', 'users.delete',
       'crm.manage', 'crm.create_guest', 'crm.create_deal',
       'solar.log', 'solar.powersaver_toggle', 'diesel.log', 'expenses.record', 'audit.stamp',
-      'daily.submit', 'daily.audit_update', 'sidebar.toggle', 'settings.manage', 'database.clear', 'rbac.manage'
+      'daily.submit', 'daily.audit_update', 'sidebar.toggle', 'settings.manage', 'database.clear', 'rbac.manage',
     ],
   },
   {
@@ -121,7 +67,7 @@ export const RBAC_ROLE_DEFINITIONS: RoleRBACDefinition[] = [
       'orders.charge_room', 'cash.receive', 'payment.split',
       'menu.food.create', 'menu.food.edit', 'menu.drink.create', 'menu.drink.edit', 'menu.manage',
       'services.order', 'services.status_update',
-      'maintenance.raise', 'solar.log', 'solar.powersaver_toggle', 'expenses.record', 'settings.manage', 'daily.submit'
+      'maintenance.raise', 'solar.log', 'solar.powersaver_toggle', 'expenses.record', 'settings.manage', 'daily.submit',
     ],
   },
   {
@@ -132,9 +78,9 @@ export const RBAC_ROLE_DEFINITIONS: RoleRBACDefinition[] = [
     isEnabled: true,
     hasSidebar: true,
     dataScope: 'ALL_RESORT_DATA',
-    allowedViews: ['accountant-audit', 'dashboard', 'night-audit', 'loss-prevention', 'room-audit'],
+    allowedViews: ['accountant-audit', 'dashboard', 'night-audit', 'loss-prevention', 'system-audit', 'room-audit'],
     permissions: [
-      'rooms.audit.view', 'reservations.view', 'reports.export', 'audit.stamp', 'daily.audit_update', 'prices.override'
+      'rooms.audit.view', 'reservations.view', 'reports.export', 'audit.stamp', 'daily.audit_update', 'prices.override',
     ],
   },
   {
@@ -147,7 +93,7 @@ export const RBAC_ROLE_DEFINITIONS: RoleRBACDefinition[] = [
     dataScope: 'ALL_RESORT_DATA',
     allowedViews: [
       'dashboard', 'daily-operations', 'accountant-audit', 'front-desk', 'room-audit',
-      'pos', 'halls-services', 'facilities-generators', 'night-audit', 'loss-prevention', 'onboarding-directory', 'rbac-matrix'
+      'pos', 'halls-services', 'facilities-generators', 'night-audit', 'loss-prevention', 'system-audit', 'onboarding-directory', 'rbac-matrix',
     ],
     permissions: [
       'rooms.audit.view', 'rooms.status.override', 'rooms.checkin', 'rooms.checkout',
@@ -161,7 +107,7 @@ export const RBAC_ROLE_DEFINITIONS: RoleRBACDefinition[] = [
       'maintenance.raise', 'maintenance.signoff', 'reports.export',
       'users.onboard', 'users.manage', 'crm.manage', 'crm.create_guest', 'crm.create_deal',
       'solar.log', 'solar.powersaver_toggle', 'diesel.log', 'expenses.record', 'audit.stamp',
-      'daily.submit', 'daily.audit_update', 'sidebar.toggle', 'settings.manage', 'rbac.manage'
+      'daily.submit', 'daily.audit_update', 'sidebar.toggle', 'settings.manage', 'rbac.manage',
     ],
   },
   {
@@ -174,7 +120,7 @@ export const RBAC_ROLE_DEFINITIONS: RoleRBACDefinition[] = [
     dataScope: 'ALL_RESORT_DATA',
     allowedViews: [
       'dashboard', 'daily-operations', 'accountant-audit', 'front-desk', 'room-audit',
-      'pos', 'halls-services', 'facilities-generators', 'night-audit', 'loss-prevention', 'onboarding-directory', 'rbac-matrix'
+      'pos', 'halls-services', 'facilities-generators', 'night-audit', 'loss-prevention', 'system-audit', 'onboarding-directory', 'rbac-matrix',
     ],
     permissions: [
       'rooms.audit.view', 'rooms.status.override', 'rooms.checkin', 'rooms.checkout',
@@ -187,7 +133,7 @@ export const RBAC_ROLE_DEFINITIONS: RoleRBACDefinition[] = [
       'services.order', 'services.status_update', 'services.manage', 'services.create', 'services.edit',
       'maintenance.raise', 'maintenance.signoff', 'reports.export',
       'users.onboard', 'users.manage', 'crm.manage', 'crm.create_guest', 'crm.create_deal',
-      'solar.log', 'solar.powersaver_toggle', 'diesel.log', 'expenses.record', 'settings.manage', 'daily.submit'
+      'solar.log', 'solar.powersaver_toggle', 'diesel.log', 'expenses.record', 'settings.manage', 'daily.submit',
     ],
   },
   {
@@ -205,7 +151,7 @@ export const RBAC_ROLE_DEFINITIONS: RoleRBACDefinition[] = [
       'halls.book', 'halls.checkin', 'halls.checkout', 'halls.mark_clean',
       'orders.create', 'orders.bar.create', 'orders.increment', 'orders.charge_room',
       'services.order', 'services.status_update',
-      'cash.receive', 'payment.split', 'maintenance.raise', 'crm.manage', 'crm.create_guest'
+      'cash.receive', 'payment.split', 'maintenance.raise', 'crm.manage', 'crm.create_guest',
     ],
   },
   {
@@ -219,7 +165,7 @@ export const RBAC_ROLE_DEFINITIONS: RoleRBACDefinition[] = [
     allowedViews: ['daily-operations', 'pos', 'room-audit', 'dashboard'],
     permissions: [
       'rooms.audit.view', 'reservations.view', 'reservations.confirm_payment',
-      'cash.receive', 'orders.charge_room', 'payment.split', 'reports.export'
+      'cash.receive', 'orders.charge_room', 'payment.split', 'reports.export',
     ],
   },
   {
@@ -232,7 +178,7 @@ export const RBAC_ROLE_DEFINITIONS: RoleRBACDefinition[] = [
     dataScope: 'RESTRICTED_SHIFT_DATA',
     allowedViews: ['pos'],
     permissions: [
-      'orders.create', 'orders.bar.create', 'orders.increment', 'orders.remove_cart_item', 'orders.charge_room'
+      'orders.create', 'orders.bar.create', 'orders.increment', 'orders.remove_cart_item', 'orders.charge_room',
     ],
   },
   {
@@ -245,7 +191,7 @@ export const RBAC_ROLE_DEFINITIONS: RoleRBACDefinition[] = [
     dataScope: 'RESTRICTED_SHIFT_DATA',
     allowedViews: ['pos'],
     permissions: [
-      'orders.bar.create', 'orders.increment', 'orders.remove_cart_item', 'orders.charge_room', 'cash.receive'
+      'orders.bar.create', 'orders.increment', 'orders.remove_cart_item', 'orders.charge_room', 'cash.receive',
     ],
   },
   {
@@ -257,9 +203,7 @@ export const RBAC_ROLE_DEFINITIONS: RoleRBACDefinition[] = [
     hasSidebar: false,
     dataScope: 'RESTRICTED_SHIFT_DATA',
     allowedViews: ['pos'],
-    permissions: [
-      'orders.create', 'menu.food.edit'
-    ],
+    permissions: ['orders.create', 'menu.food.edit'],
   },
   {
     role: 'HOUSEKEEPING',
@@ -271,7 +215,7 @@ export const RBAC_ROLE_DEFINITIONS: RoleRBACDefinition[] = [
     dataScope: 'RESTRICTED_SHIFT_DATA',
     allowedViews: ['front-desk', 'room-audit'],
     permissions: [
-      'rooms.audit.view', 'rooms.status.override', 'halls.mark_clean', 'services.status_update', 'maintenance.raise'
+      'rooms.audit.view', 'rooms.status.override', 'halls.mark_clean', 'services.status_update', 'maintenance.raise',
     ],
   },
   {
@@ -284,7 +228,7 @@ export const RBAC_ROLE_DEFINITIONS: RoleRBACDefinition[] = [
     dataScope: 'RESTRICTED_SHIFT_DATA',
     allowedViews: ['facilities-generators', 'room-audit'],
     permissions: [
-      'maintenance.raise', 'maintenance.signoff', 'solar.log', 'solar.powersaver_toggle', 'diesel.log'
+      'maintenance.raise', 'maintenance.signoff', 'solar.log', 'solar.powersaver_toggle', 'diesel.log',
     ],
   },
   {
@@ -296,79 +240,7 @@ export const RBAC_ROLE_DEFINITIONS: RoleRBACDefinition[] = [
     hasSidebar: false,
     dataScope: 'RESTRICTED_SHIFT_DATA',
     allowedViews: ['daily-operations'],
-    permissions: [
-      'reports.export'
-    ],
-  },
-];
-
-// Enterprise CRM Guest Profiles (Point Zero Baseline)
-export const INITIAL_GUEST_PROFILES: GuestProfile[] = [];
-
-// Enterprise Corporate Deals & Events Pipeline (Point Zero Baseline)
-export const INITIAL_CORPORATE_DEALS: CorporateDeal[] = [];
-
-// Enterprise Staff Onboarding Pipeline Records
-export const INITIAL_STAFF_ONBOARDING: StaffOnboardingRecord[] = [
-  {
-    id: 'onb-01',
-    staffId: 'staff-01',
-    fullName: 'Engnr Omole',
-    email: 'admin@osiekaresort.ng',
-    phoneNumber: '+234 916 262 2433',
-    ninOrIdNumber: 'NIN-10000000001',
-    department: 'EXECUTIVE',
-    designation: 'Managing Director & Super Admin',
-    roleAssigned: 'SUPERADMIN',
-    salaryTier: 'Executive Board & Super Admin',
-    bankName: 'Zenith Bank PLC',
-    bankAccountNumber: '1002948291',
-    onboardingStatus: 'ACTIVE_CONFIRMED',
-    posQuickPinIssued: '1001',
-    onboardedByStaffName: 'Board of Directors',
-    onboardedByUserId: 'system',
-    createdAt: '2026-01-10T08:00:00Z',
-    completedAt: '2026-01-10T12:00:00Z',
-  },
-  {
-    id: 'onb-02',
-    staffId: 'staff-02',
-    fullName: 'Ahmed Manager',
-    email: 'manager@osiekaresort.ng',
-    phoneNumber: '+234 803 222 5544',
-    ninOrIdNumber: 'NIN-20000000002',
-    department: 'EXECUTIVE',
-    designation: 'General Operations Manager',
-    roleAssigned: 'MANAGER',
-    salaryTier: 'Resort Operations Manager',
-    bankName: 'Access Bank PLC',
-    bankAccountNumber: '0098492019',
-    onboardingStatus: 'ACTIVE_CONFIRMED',
-    posQuickPinIssued: '2002',
-    onboardedByStaffName: 'Engnr Omole',
-    onboardedByUserId: 'staff-01',
-    createdAt: '2026-02-01T08:00:00Z',
-    completedAt: '2026-02-01T14:00:00Z',
-  },
-  {
-    id: 'onb-03',
-    staffId: 'staff-03',
-    fullName: 'Victoria Omole',
-    email: 'accountant@osiekaresort.ng',
-    phoneNumber: '+234 803 999 0011',
-    ninOrIdNumber: 'NIN-90982910482',
-    department: 'ACCOUNTS_FINANCE',
-    designation: 'Financial Controller & Chief Auditor',
-    roleAssigned: 'ACCOUNTANT',
-    salaryTier: 'Financial Controller & Chief Auditor',
-    bankName: 'Zenith Bank PLC',
-    bankAccountNumber: '2093849102',
-    onboardingStatus: 'ACTIVE_CONFIRMED',
-    posQuickPinIssued: '9009',
-    onboardedByStaffName: 'Engnr Omole',
-    onboardedByUserId: 'staff-01',
-    createdAt: '2026-02-15T08:00:00Z',
-    completedAt: '2026-02-15T15:00:00Z',
+    permissions: ['reports.export'],
   },
 ];
 
@@ -456,29 +328,3 @@ export const HOSOS_ROOM_TIERS: RoomTierConfig[] = [
 ];
 
 export const OSIEKA_ROOM_TIERS = HOSOS_ROOM_TIERS;
-export const MMENKO_ROOM_TIERS = HOSOS_ROOM_TIERS;
-
-const OSIEKA_BLOCKS = [
-  { block: 'Block A1', floor: 1, defaultTier: 'VIP' as const },
-  { block: 'Block A2', floor: 1, defaultTier: 'VIP' as const },
-  { block: 'Block A3', floor: 1, defaultTier: 'VIP' as const },
-  { block: 'Block B1', floor: 1, defaultTier: 'STANDARD' as const },
-  { block: 'Block B2', floor: 1, defaultTier: 'STANDARD' as const },
-  { block: 'Block B3', floor: 1, defaultTier: 'STANDARD' as const },
-  { block: 'Block B4', floor: 1, defaultTier: 'STANDARD' as const },
-  { block: 'Block C1', floor: 1, defaultTier: 'STANDARD' as const },
-  { block: 'Block C2', floor: 1, defaultTier: 'STANDARD' as const },
-  { block: 'Block C3', floor: 1, defaultTier: 'VIP' as const },
-  { block: 'Block C4', floor: 1, defaultTier: 'VIP' as const },
-];
-
-export const INITIAL_ROOMS: Room[] = [];
-
-// Room Comprehensive 360° Timeline Activity Feed (Clean Baseline)
-export const ROOM_204_TIMELINE: RoomTimelineItem[] = [];
-
-export const ROOM_204_CONSUMPTION_STATS: any[] = [];
-
-export const INITIAL_MAINTENANCE_TICKETS: MaintenanceTicket[] = [];
-
-export const INITIAL_GENERATOR_LOGS: GeneratorRunLog[] = [];
