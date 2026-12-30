@@ -12,9 +12,9 @@ export default function NightAuditView({ activeStaff }: { activeStaff: StaffUser
   const [isSendingFlash, setIsSendingFlash] = useState(false);
   const [ownerEmail, setOwnerEmail] = useState(() => {
     if (typeof window !== 'undefined') {
-      return localStorage.getItem('hosos_owner_report_email') || '';
+      return localStorage.getItem('hosos_owner_report_email') || 'emmyjaff22@gmail.com';
     }
-    return '';
+    return 'emmyjaff22@gmail.com';
   });
   const [metrics, setMetrics] = useState({
     currentBusinessDate: new Date().toISOString().split('T')[0],

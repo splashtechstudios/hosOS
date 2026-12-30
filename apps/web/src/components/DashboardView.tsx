@@ -92,6 +92,11 @@ export default function DashboardView({ activeStaff }: { activeStaff: StaffUser 
   const [purchaseHistory, setPurchaseHistory] = useState<PurchaseHistoryRow[]>([]);
   const [managerSheets, setManagerSheets] = useState<any[]>([]);
 
+  const PAGE_SIZE = 10;
+  const [itemPage, setItemPage] = useState(1);
+  const [historyPage, setHistoryPage] = useState(1);
+  const [sheetsPage, setSheetsPage] = useState(1);
+
   const isAdminUser = ['SUPERADMIN', 'OWNER', 'ADMIN'].includes((activeStaff?.role || '').toUpperCase());
 
   useEffect(() => {
@@ -126,7 +131,54 @@ export default function DashboardView({ activeStaff }: { activeStaff: StaffUser 
 
   useEffect(() => {
     fetchReport();
+    setItemPage(1);
+    setHistoryPage(1);
   }, [fetchReport]);
+
+  const renderPagination = (page: number, totalItems: number, onChange: (p: number) => void) => {
+    const totalPages = Math.max(1, Math.ceil(totalItems / PAGE_SIZE));
+    if (totalItems <= PAGE_SIZE) return null;
+    return (
+      <div
+        style={{
+          padding: '10px 18px',
+          borderTop: '1px solid var(--border-subtle)',
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          fontSize: '0.75rem',
+          color: 'var(--text-secondary)',
+        }}
+      >
+        <span>
+          Showing {(page - 1) * PAGE_SIZE + 1}–{Math.min(page * PAGE_SIZE, totalItems)} of {totalItems}
+        </span>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+          <button
+            type="button"
+            disabled={page <= 1}
+            onClick={() => onChange(page - 1)}
+            className="btn-secondary"
+            style={{ padding: '4px 10px', fontSize: '0.72rem' }}
+          >
+            Prev
+          </button>
+          <span style={{ fontWeight: 600 }}>
+            {page} / {totalPages}
+          </span>
+          <button
+            type="button"
+            disabled={page >= totalPages}
+            onClick={() => onChange(page + 1)}
+            className="btn-secondary"
+            style={{ padding: '4px 10px', fontSize: '0.72rem' }}
+          >
+            Next
+          </button>
+        </div>
+      </div>
+    );
+  };
 
   const formatNaira = (amount: number) =>
     new Intl.NumberFormat('en-NG', {
@@ -558,7 +610,9 @@ export default function DashboardView({ activeStaff }: { activeStaff: StaffUser 
             </thead>
             <tbody>
               {itemBreakdown.length > 0 ? (
-                itemBreakdown.map((it) => {
+                itemBreakdown
+                  .slice((itemPage - 1) * PAGE_SIZE, itemPage * PAGE_SIZE)
+                  .map((it) => {
                   const isSelected = selectedItemName === it.itemName;
                   return (
                     <tr
@@ -592,6 +646,7 @@ export default function DashboardView({ activeStaff }: { activeStaff: StaffUser 
             </tbody>
           </table>
         </div>
+        {renderPagination(itemPage, itemBreakdown.length, setItemPage)}
       </div>
 
       {/* 5. Purchase History List (Filterable by Daily/Weekly/Timeline + Bar/Kitchen/Rooms + Search + Delete) */}
@@ -660,7 +715,9 @@ export default function DashboardView({ activeStaff }: { activeStaff: StaffUser 
             </thead>
             <tbody>
               {visibleHistory.length > 0 ? (
-                visibleHistory.map((row) => (
+                visibleHistory
+                  .slice((historyPage - 1) * PAGE_SIZE, historyPage * PAGE_SIZE)
+                  .map((row) => (
                   <tr key={row.id}>
                     <td style={{ fontSize: '0.74rem', color: 'var(--text-secondary)', whiteSpace: 'nowrap' }}>
                       {new Date(row.timestamp).toLocaleString('en-NG', {
@@ -716,6 +773,7 @@ export default function DashboardView({ activeStaff }: { activeStaff: StaffUser 
             </tbody>
           </table>
         </div>
+        {renderPagination(historyPage, visibleHistory.length, setHistoryPage)}
       </div>
 
       {/* 6. Daily Operational Submissions Table (with Admin Delete) */}
@@ -765,7 +823,9 @@ export default function DashboardView({ activeStaff }: { activeStaff: StaffUser 
             </thead>
             <tbody>
               {managerSheets.length > 0 ? (
-                managerSheets.map((sheet) => {
+                managerSheets
+                  .slice((sheetsPage - 1) * PAGE_SIZE, sheetsPage * PAGE_SIZE)
+                  .map((sheet) => {
                   const totalInflow =
                     (sheet.rooms?.roomRevenueTotal || 0) + (sheet.fbSales?.totalSalesAmount || 0);
                   const statusClass =
@@ -827,6 +887,7 @@ export default function DashboardView({ activeStaff }: { activeStaff: StaffUser 
             </tbody>
           </table>
         </div>
+        {renderPagination(sheetsPage, managerSheets.length, setSheetsPage)}
       </div>
     </div>
   );

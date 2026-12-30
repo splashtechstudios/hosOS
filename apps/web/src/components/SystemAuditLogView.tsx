@@ -38,6 +38,8 @@ export default function SystemAuditLogView({ activeStaff }: { activeStaff: Staff
   const [search, setSearch] = useState('');
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
+  const [page, setPage] = useState(1);
+  const PAGE_SIZE = 15;
 
   const fetchLogs = useCallback(async () => {
     try {
@@ -60,6 +62,7 @@ export default function SystemAuditLogView({ activeStaff }: { activeStaff: Staff
 
   useEffect(() => {
     fetchLogs();
+    setPage(1);
   }, [fetchLogs]);
 
   const handleExportCsv = () => {
@@ -195,7 +198,7 @@ export default function SystemAuditLogView({ activeStaff }: { activeStaff: Staff
             </thead>
             <tbody>
               {logs.length > 0 ? (
-                logs.map((log) => (
+                logs.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE).map((log) => (
                   <tr key={log.id}>
                     <td style={{ whiteSpace: 'nowrap', fontFamily: 'var(--font-mono)', fontSize: '0.74rem', color: 'var(--text-secondary)' }}>
                       <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
@@ -256,6 +259,36 @@ export default function SystemAuditLogView({ activeStaff }: { activeStaff: Staff
             </tbody>
           </table>
         </div>
+        {logs.length > PAGE_SIZE && (
+          <div style={{ padding: '10px 18px', borderTop: '1px solid var(--border-subtle)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.75rem', color: 'var(--text-secondary)' }}>
+            <span>
+              Showing {(page - 1) * PAGE_SIZE + 1}–{Math.min(page * PAGE_SIZE, logs.length)} of {logs.length}
+            </span>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <button
+                type="button"
+                disabled={page <= 1}
+                onClick={() => setPage((p) => p - 1)}
+                className="btn-secondary"
+                style={{ padding: '4px 10px', fontSize: '0.72rem' }}
+              >
+                Prev
+              </button>
+              <span style={{ fontWeight: 600 }}>
+                {page} / {Math.max(1, Math.ceil(logs.length / PAGE_SIZE))}
+              </span>
+              <button
+                type="button"
+                disabled={page >= Math.ceil(logs.length / PAGE_SIZE)}
+                onClick={() => setPage((p) => p + 1)}
+                className="btn-secondary"
+                style={{ padding: '4px 10px', fontSize: '0.72rem' }}
+              >
+                Next
+              </button>
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );

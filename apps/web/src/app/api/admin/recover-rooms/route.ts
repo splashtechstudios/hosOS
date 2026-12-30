@@ -133,6 +133,104 @@ export async function POST(req: NextRequest) {
       });
     }
 
+    if (action === 'RESTORE_FROM_AUDIT_LOGS') {
+      const logs = await AuditLog.find({
+        category: { $in: ['OCCUPANCY', 'SERVICE'] },
+      })
+        .sort({ timestamp: 1, createdAt: 1 })
+        .lean();
+
+      const roomState = new Map<
+        string,
+        {
+          roomNumber: string;
+          status: string;
+          currentGuestName?: string;
+          currentFolioId?: string;
+          rackRatePerNight?: number;
+          roomTypeName?: string;
+        }
+      >();
+
+      for (const log of logs as any[]) {
+        const roomNumber = String(log.roomNumber || '').trim();
+        if (!roomNumber || ['RESORT', 'RESORT-HQ', 'ACCOUNTS-AUDIT', 'GENERAL_EXPENSE'].includes(roomNumber)) {
+          continue;
+        }
+
+        const current = roomState.get(roomNumber) || {
+          roomNumber,
+          status: 'VACANT_CLEAN',
+        };
+
+        const headline = String(log.headline || '');
+        const details = String(log.details || '');
+
+        if (/Room Settings Updated/i.test(headline)) {
+          const rateMatch = details.match(/Rate=₦([\d,]+)/);
+          const tierMatch = details.match(/Tier="([^"]+)"/);
+          if (rateMatch) current.rackRatePerNight = Number(rateMatch[1].replace(/,/g, ''));
+          if (tierMatch) current.roomTypeName = tierMatch[1];
+        } else if (/Guest Check-In Activated/i.test(headline)) {
+          current.status = 'OCCUPIED';
+          current.currentGuestName = log.meta?.guestName || undefined;
+          current.currentFolioId = log.meta?.folioNumber || undefined;
+        } else if (/Guest Check-Out/i.test(headline)) {
+          current.status = 'VACANT_DIRTY';
+          current.currentGuestName = undefined;
+          current.currentFolioId = undefined;
+        } else if (/Room Status Transitioned/i.test(headline)) {
+          const newStatus = log.meta?.newStatus || (headline.match(/→\s*([A-Z_]+)/) || [])[1];
+          if (newStatus) current.status = newStatus;
+          if (newStatus === 'VACANT_CLEAN' || newStatus === 'VACANT_DIRTY') {
+            current.currentGuestName = undefined;
+            current.currentFolioId = undefined;
+          }
+        }
+
+        roomState.set(roomNumber, current);
+      }
+
+      let restoredRooms = 0;
+      for (const state of roomState.values()) {
+        const updateSet: Record<string, any> = {
+          status: state.status,
+          currentGuestName: state.currentGuestName,
+          currentFolioId: state.currentFolioId,
+        };
+        if (state.rackRatePerNight !== undefined) {
+          updateSet.rackRatePerNight = state.rackRatePerNight;
+        }
+        if (state.roomTypeName) {
+          updateSet.roomTypeName = state.roomTypeName;
+        }
+
+        await Room.findOneAndUpdate(
+          { roomNumber: state.roomNumber },
+          {
+            $set: updateSet,
+            $setOnInsert: {
+              roomNumber: state.roomNumber,
+              roomTypeName: state.roomTypeName || 'Standard Room',
+              rackRatePerNight: state.rackRatePerNight || 10000,
+              floor: 1,
+              amenities: [],
+            },
+          },
+          { upsert: true }
+        );
+        restoredRooms++;
+      }
+
+      return NextResponse.json({
+        success: true,
+        restoredRooms,
+        occupiedRooms: Array.from(roomState.values())
+          .filter((r) => r.status === 'OCCUPIED')
+          .map((r) => ({ roomNumber: r.roomNumber, guest: r.currentGuestName, folio: r.currentFolioId })),
+      });
+    }
+
     return NextResponse.json({ success: false, error: 'Unknown action.' }, { status: 400 });
   } catch (err: any) {
     return NextResponse.json({ success: false, error: err.message }, { status: 500 });
