@@ -192,7 +192,7 @@ export async function POST(req: NextRequest) {
       }
 
       let restoredRooms = 0;
-      for (const state of roomState.values()) {
+      for (const state of Array.from(roomState.values())) {
         const updateSet: Record<string, any> = {
           status: state.status,
           currentGuestName: state.currentGuestName,
