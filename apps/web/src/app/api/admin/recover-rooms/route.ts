@@ -231,6 +231,88 @@ export async function POST(req: NextRequest) {
       });
     }
 
+    if (action === 'RESTORE_SINGLE_LOG') {
+      const logId = body.logId;
+      if (!logId) {
+        return NextResponse.json({ success: false, error: 'logId is required.' }, { status: 400 });
+      }
+
+      const log: any = await AuditLog.findById(logId).lean();
+      if (!log) {
+        return NextResponse.json({ success: false, error: 'Audit log entry not found.' }, { status: 404 });
+      }
+
+      const roomNumber = String(log.roomNumber || '').trim();
+      if (!roomNumber || ['RESORT', 'RESORT-HQ', 'ACCOUNTS-AUDIT', 'GENERAL_EXPENSE'].includes(roomNumber)) {
+        return NextResponse.json(
+          { success: false, error: 'This audit entry does not target a specific room.' },
+          { status: 400 }
+        );
+      }
+
+      const headline = String(log.headline || '');
+      const details = String(log.details || '');
+      const updateSet: Record<string, any> = {};
+      let summary = '';
+
+      if (/Room Settings Updated|New Room Created|Room Metadata Updated/i.test(headline)) {
+        const rateMatch = details.match(/Rate=₦([\d,]+)/);
+        const tierMatch = details.match(/Tier="([^"]+)"/);
+        if (rateMatch) updateSet.rackRatePerNight = Number(rateMatch[1].replace(/,/g, ''));
+        if (tierMatch) updateSet.roomTypeName = tierMatch[1];
+        if (log.meta?.rackRatePerNight) updateSet.rackRatePerNight = Number(log.meta.rackRatePerNight);
+        if (log.meta?.roomTypeName) updateSet.roomTypeName = log.meta.roomTypeName;
+        if (log.meta?.customName) updateSet.customName = log.meta.customName;
+        if (log.meta?.amenities) updateSet.amenities = log.meta.amenities;
+        summary = `Restored room settings for ${roomNumber}`;
+      } else if (/Guest Check-In Activated/i.test(headline)) {
+        updateSet.status = 'OCCUPIED';
+        if (log.meta?.guestName) updateSet.currentGuestName = log.meta.guestName;
+        if (log.meta?.folioNumber) updateSet.currentFolioId = log.meta.folioNumber;
+        summary = `Restored OCCUPIED check-in state for ${roomNumber}${log.meta?.guestName ? ` (${log.meta.guestName})` : ''}`;
+      } else if (/Guest Check-Out/i.test(headline)) {
+        updateSet.status = 'VACANT_DIRTY';
+        updateSet.currentGuestName = undefined;
+        updateSet.currentFolioId = undefined;
+        summary = `Restored VACANT_DIRTY post-checkout state for ${roomNumber}`;
+      } else if (/Room Status Transitioned/i.test(headline)) {
+        const newStatus = log.meta?.newStatus || (headline.match(/→\s*([A-Z_]+)/) || [])[1];
+        if (newStatus) updateSet.status = newStatus;
+        if (newStatus === 'VACANT_CLEAN' || newStatus === 'VACANT_DIRTY') {
+          updateSet.currentGuestName = undefined;
+          updateSet.currentFolioId = undefined;
+        }
+        summary = `Restored status ${newStatus || ''} for ${roomNumber}`;
+      } else {
+        return NextResponse.json(
+          { success: false, error: 'This log entry type cannot be automatically restored.' },
+          { status: 400 }
+        );
+      }
+
+      await Room.findOneAndUpdate(
+        { roomNumber },
+        {
+          $set: updateSet,
+          $setOnInsert: {
+            roomNumber,
+            roomTypeName: updateSet.roomTypeName || 'Standard Room',
+            rackRatePerNight: updateSet.rackRatePerNight || 10000,
+            floor: 1,
+            amenities: [],
+          },
+        },
+        { upsert: true }
+      );
+
+      return NextResponse.json({
+        success: true,
+        message: summary,
+        roomNumber,
+        applied: updateSet,
+      });
+    }
+
     return NextResponse.json({ success: false, error: 'Unknown action.' }, { status: 400 });
   } catch (err: any) {
     return NextResponse.json({ success: false, error: err.message }, { status: 500 });

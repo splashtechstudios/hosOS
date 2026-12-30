@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect, useCallback } from 'react';
 import { StaffUser } from '@hosos/types';
-import { ShieldCheck, Search, RefreshCw, Download, Clock, User } from 'lucide-react';
+import { ShieldCheck, Search, RefreshCw, Download, Clock, User, RotateCcw } from 'lucide-react';
 import { useFeedback } from '@/context/FeedbackContext';
 
 interface AuditLogEntry {
@@ -31,7 +31,85 @@ const CATEGORIES = [
 ];
 
 export default function SystemAuditLogView({ activeStaff }: { activeStaff: StaffUser }) {
-  const { showSuccess } = useFeedback();
+  const { showSuccess, showFailed, showConfirm } = useFeedback();
+  const [restoringId, setRestoringId] = useState<string | null>(null);
+  const isAdminUser = ['SUPERADMIN', 'OWNER', 'ADMIN'].includes((activeStaff?.role || '').toUpperCase());
+
+  const isRestorableLog = (log: AuditLogEntry): boolean => {
+    if (!log.roomNumber || ['RESORT', 'RESORT-HQ', 'ACCOUNTS-AUDIT', 'GENERAL_EXPENSE', 'POS-OUTLET', 'FRONT-DESK', 'RESERVATIONS'].includes(log.roomNumber)) {
+      return false;
+    }
+    return /Room Settings Updated|New Room Created|Room Metadata Updated|Guest Check-In Activated|Guest Check-Out|Room Status Transitioned/i.test(
+      log.headline || ''
+    );
+  };
+
+  const handleRestoreSingle = (log: AuditLogEntry) => {
+    showConfirm(
+      `Restore Action for ${log.roomNumber}?`,
+      `This will re-apply "${log.headline}" to room "${log.roomNumber}" in MongoDB without deleting any orders, folios, or audit logs.`,
+      async () => {
+        try {
+          setRestoringId(log.id);
+          const res = await fetch(
+            `/api/admin/recover-rooms?role=${encodeURIComponent(activeStaff.role)}`,
+            {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ action: 'RESTORE_SINGLE_LOG', logId: log.id }),
+            }
+          );
+          const data = await res.json();
+          if (data.success) {
+            showSuccess('Action Restored', data.message || `Restored ${log.roomNumber}.`);
+            fetchLogs();
+          } else {
+            showFailed('Restore Failed', data.error || 'Could not restore this audit log entry.');
+          }
+        } catch (err: any) {
+          showFailed('Network Error', err.message);
+        } finally {
+          setRestoringId(null);
+        }
+      },
+      { confirmText: 'Restore Action', variant: 'primary' }
+    );
+  };
+
+  const handleRestoreAll = () => {
+    showConfirm(
+      'Restore All Rooms from Audit Logs?',
+      'This will replay your room settings and occupancy audit logs chronologically to rebuild live room rates, names, and active check-ins without deleting any orders, folios, or audit logs.',
+      async () => {
+        try {
+          setRestoringId('ALL');
+          const res = await fetch(
+            `/api/admin/recover-rooms?role=${encodeURIComponent(activeStaff.role)}`,
+            {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ action: 'RESTORE_FROM_AUDIT_LOGS' }),
+            }
+          );
+          const data = await res.json();
+          if (data.success) {
+            showSuccess(
+              'Rooms Restored from Logs',
+              `Restored ${data.restoredRooms || 0} room(s) (${(data.occupiedRooms || []).length} currently occupied).`
+            );
+            fetchLogs();
+          } else {
+            showFailed('Restore Failed', data.error || 'Could not restore rooms.');
+          }
+        } catch (err: any) {
+          showFailed('Network Error', err.message);
+        } finally {
+          setRestoringId(null);
+        }
+      },
+      { confirmText: 'Restore All Rooms', variant: 'primary' }
+    );
+  };
   const [logs, setLogs] = useState<AuditLogEntry[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [category, setCategory] = useState('ALL');
@@ -106,6 +184,17 @@ export default function SystemAuditLogView({ activeStaff }: { activeStaff: Staff
           </div>
 
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+            {isAdminUser && (
+              <button
+                onClick={handleRestoreAll}
+                disabled={restoringId === 'ALL'}
+                className="btn-secondary"
+                style={{ padding: '6px 12px', fontSize: '0.78rem', gap: '5px' }}
+              >
+                <RotateCcw size={14} />
+                <span>{restoringId === 'ALL' ? 'Restoring...' : 'Restore All from Logs'}</span>
+              </button>
+            )}
             <button onClick={fetchLogs} className="btn-secondary" style={{ padding: '6px 12px', fontSize: '0.78rem' }}>
               <RefreshCw size={14} />
               <span>Refresh</span>
@@ -194,6 +283,7 @@ export default function SystemAuditLogView({ activeStaff }: { activeStaff: Staff
                 <th>Target</th>
                 <th>Action &amp; Data Change Details</th>
                 <th style={{ textAlign: 'right' }}>Amount</th>
+                {isAdminUser && <th style={{ textAlign: 'right' }}>Restore</th>}
               </tr>
             </thead>
             <tbody>
@@ -247,11 +337,30 @@ export default function SystemAuditLogView({ activeStaff }: { activeStaff: Staff
                         ? `₦${Number(log.amount).toLocaleString()}`
                         : '—'}
                     </td>
+                    {isAdminUser && (
+                      <td style={{ textAlign: 'right' }}>
+                        {isRestorableLog(log) ? (
+                          <button
+                            type="button"
+                            disabled={restoringId === log.id}
+                            onClick={() => handleRestoreSingle(log)}
+                            title={`Restore "${log.headline}"`}
+                            className="btn-secondary"
+                            style={{ padding: '4px 8px', fontSize: '0.72rem', gap: '4px' }}
+                          >
+                            <RotateCcw size={12} />
+                            <span>{restoringId === log.id ? '...' : 'Restore'}</span>
+                          </button>
+                        ) : (
+                          <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>—</span>
+                        )}
+                      </td>
+                    )}
                   </tr>
                 ))
               ) : (
                 <tr>
-                  <td colSpan={6} style={{ textAlign: 'center', padding: '32px 16px', color: 'var(--text-muted)' }}>
+                  <td colSpan={isAdminUser ? 7 : 6} style={{ textAlign: 'center', padding: '32px 16px', color: 'var(--text-muted)' }}>
                     {isLoading ? 'Loading system audit logs...' : 'No audit log entries match your filters.'}
                   </td>
                 </tr>
